@@ -1,0 +1,22 @@
+FROM python:3.12-slim
+
+# Pre-install deterministic test/lint/ATS verification tools so sandbox needs ZERO internet
+RUN pip install --no-cache-dir \
+    pytest==8.3.4 \
+    "ruff>=0.15.0,<0.18.0" \
+    phonenumbers==8.13.52 \
+    nh3==0.2.20
+
+# Create non-root unprivileged user (UID 1000) for least-privilege execution
+RUN useradd -m -u 1000 -s /bin/sh sandbox && \
+    mkdir -p /workspace && \
+    chown -R sandbox:sandbox /workspace
+
+USER 1000:1000
+WORKDIR /workspace
+ENV PYTHONPATH=. \
+    PYTHONDONTWRITEBYTECODE=1 \
+    RUFF_CACHE_DIR=/tmp/.ruff_cache \
+    PYTEST_ADDOPTS="-o cache_dir=/tmp/.pytest_cache"
+
+CMD ["python3", "--version"]

@@ -1,0 +1,314 @@
+services:
+  # ---------------------------------------------------------------------------
+  # 1. EVENT BUS & APPEND-ONLY SHARED BOARD: Redis Streams
+  # ---------------------------------------------------------------------------
+  redis-eventbus:
+    image: redis:7.2-alpine
+    container_name: adlc-redis-bus
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 256mb
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${ADLC_REDIS_PASSWORD}
+    ports:
+      - "127.0.0.1:${ADLC_REDIS_PORT:-16379}:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - adlc-net
+    mem_limit: 320m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${ADLC_REDIS_PASSWORD}", "--no-auth-warning", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 2. OPTIONAL LEGACY VECTOR MEMORY: ChromaDB (Replaced by Postgres Hybrid Search in ADLC 2.5+)
+  # ---------------------------------------------------------------------------
+  chroma-vectordb:
+    image: chromadb/chroma:0.5.23
+    container_name: adlc-chroma-memory
+    profiles: ["legacy-chroma"]
+    ports:
+      - "127.0.0.1:${ADLC_CHROMA_PORT:-18000}:8000"
+    environment:
+      - IS_PERSISTENT=TRUE
+      - PERSIST_DIRECTORY=/chroma/chroma
+      - ANONYMIZED_TELEMETRY=FALSE
+    volumes:
+      - chroma_data:/chroma/chroma
+    networks:
+      - adlc-net
+    mem_limit: 640m
+    cpus: 0.75
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python3",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/heartbeat', timeout=3)",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 6
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 3. RELATIONAL AUDIT, PDCA, AST CODE GRAPH & OTEL TRACES: PostgreSQL 16
+  # ---------------------------------------------------------------------------
+  postgres-audit:
+    image: postgres:16-alpine
+    container_name: adlc-postgres-audit
+    environment:
+      POSTGRES_DB: ${ADLC_POSTGRES_DB:-adlc_governance}
+      POSTGRES_USER: ${ADLC_POSTGRES_USER:-adlc_admin}
+      POSTGRES_PASSWORD: ${ADLC_POSTGRES_PASSWORD}
+    ports:
+      - "127.0.0.1:${ADLC_POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./init-db.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    networks:
+      - adlc-net
+    mem_limit: 384m
+    cpus: 0.5
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ADLC_POSTGRES_USER:-adlc_admin} -d ${ADLC_POSTGRES_DB:-adlc_governance}"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 4. LEAST-PRIVILEGE DOCKER SOCKET PROXY (Replaces raw docker.sock mount)
+  # ---------------------------------------------------------------------------
+  docker-socket-proxy:
+    image: ${ADLC_DOCKER_PROXY_IMAGE:-tecnativa/docker-socket-proxy@sha256:be1ac64f33bd82043beb504822a17ba6b71668ea1ad7cf51a9a01d27bb7ab047}
+    container_name: adlc-docker-proxy
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      NETWORKS: 1
+      VOLUMES: 1
+      INFO: 1
+      PING: 1
+      POST: 1
+      ALLOW_START: 1
+      ALLOW_STOP: 1
+      ALLOW_RESTARTS: 0
+      EXEC: 0
+      BUILD: 0
+      SWARM: 0
+      SECRETS: 0
+      SYSTEM: 0
+      AUTH: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      NODES: 0
+      PLUGINS: 0
+      SERVICES: 0
+      SESSION: 0
+      TASKS: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - adlc-net
+    mem_limit: 128m
+    cpus: 0.25
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:2375/_ping | grep -q OK"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------------------
+  # 5. SELF-HOSTED LLM ROUTER & TOKEN SAVER: 9Router (Hardened Localhost Only)
+  # ---------------------------------------------------------------------------
+  nine-router:
+    image: ${ADLC_9ROUTER_IMAGE:-decolua/9router@sha256:b5f68a9d0f89a805f574b32ed00103a7f205ae0ddaa4e508ad6440e58a9bd07b}
+    container_name: adlc-9router
+    profiles: ["local-9router"]
+    ports:
+      - "127.0.0.1:${ADLC_9ROUTER_PORT:-20128}:20128"
+    environment:
+      - DATA_DIR=/app/data
+      - PORT=20128
+      - HOSTNAME=0.0.0.0
+      - NODE_ENV=production
+      - REQUIRE_API_KEY=true
+      - OBSERVABILITY_ENABLED=true
+      - AUTH_COOKIE_SECURE=${NINE_ROUTER_COOKIE_SECURE:-false}
+      - INITIAL_PASSWORD=${NINE_ROUTER_INITIAL_PASSWORD}
+      - JWT_SECRET=${NINE_ROUTER_JWT_SECRET}
+      - API_KEY_SECRET=${NINE_ROUTER_API_KEY_SECRET}
+      - MACHINE_ID_SALT=${NINE_ROUTER_MACHINE_ID_SALT}
+      - BASE_URL=http://127.0.0.1:${ADLC_9ROUTER_PORT:-20128}
+    volumes:
+      - ninerouter_data:/app/data
+    networks:
+      - adlc-net
+    mem_limit: 384m
+    cpus: 0.5
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:20128/v1/models').then(r=>process.exit(r.status===200||r.status===401||r.status===403?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 5s
+      timeout: 4s
+      retries: 10
+    restart: on-failure
+
+  # ---------------------------------------------------------------------------
+  # 6. ADLC CONTROL, MEMORY, GOVERNANCE & SANDBOX PLANE (Layer A — Non-Root)
+  # ---------------------------------------------------------------------------
+  adlc-orchestrator:
+    build:
+      context: .
+      dockerfile: Dockerfile.orchestrator
+    container_name: adlc-orchestration-engine
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      redis-eventbus:
+        condition: service_healthy
+      postgres-audit:
+        condition: service_healthy
+      docker-socket-proxy:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${ADLC_ORCHESTRATOR_PORT:-18080}:8080"
+    environment:
+      - ADLC_ENV=${ADLC_ENV:-sandbox}
+      - ADLC_WORKER_API_KEY=${ADLC_WORKER_API_KEY}
+      - ADLC_VERIFIER_API_KEY=${ADLC_VERIFIER_API_KEY}
+      - ADLC_ADMIN_API_KEY=${ADLC_ADMIN_API_KEY}
+      - ADLC_VECTOR_BACKEND=${ADLC_VECTOR_BACKEND:-postgres}
+      - REDIS_HOST=redis-eventbus
+      - REDIS_PORT=6379
+      - REDIS_PASSWORD=${ADLC_REDIS_PASSWORD}
+      - CHROMA_HOST=chroma-vectordb
+      - CHROMA_PORT=8000
+      - DB_URI=postgresql://${ADLC_POSTGRES_USER:-adlc_admin}:${ADLC_POSTGRES_PASSWORD}@postgres-audit:5432/${ADLC_POSTGRES_DB:-adlc_governance}
+      - DOCKER_HOST=tcp://docker-socket-proxy:2375
+      - ADLC_SANDBOX_IMAGE=${ADLC_SANDBOX_IMAGE:-adlc-sandbox-runner:latest}
+      - ADLC_SANDBOX_NETWORK=${ADLC_SANDBOX_NETWORK:-adlc-sandbox_adlc-sandbox-isolated}
+      - ADLC_WORKSPACE_VOLUME=${ADLC_WORKSPACE_VOLUME:-adlc-sandbox_adlc_workspace}
+      - ADLC_SANDBOX_TIMEOUT_SEC=${ADLC_SANDBOX_TIMEOUT_SEC:-30}
+      - ADLC_SANDBOX_MAX_RETRIES=${ADLC_SANDBOX_MAX_RETRIES:-3}
+      - ADLC_SANDBOX_MEM_LIMIT=${ADLC_SANDBOX_MEM_LIMIT:-256m}
+      - ADLC_SANDBOX_CPUS=${ADLC_SANDBOX_CPUS:-0.5}
+      - ADLC_SANDBOX_PIDS_LIMIT=${ADLC_SANDBOX_PIDS_LIMIT:-128}
+      - ADLC_LLM_GATEWAY=${ADLC_LLM_GATEWAY:-cliproxy}
+      - CLIPROXY_BASE_URL=${CLIPROXY_BASE_URL:-http://cliproxy:8317/v1}
+      - CLIPROXY_API_KEY=${CLIPROXY_API_KEY:-}
+      - NINE_ROUTER_BASE_URL=${NINE_ROUTER_BASE_URL:-http://nine-router:20128/v1}
+      - NINE_ROUTER_API_KEY=${NINE_ROUTER_API_KEY:-}
+      - ADLC_MODEL_PLANNER=${ADLC_MODEL_PLANNER:-claude-sonnet-4-5}
+      - ADLC_MODEL_SECOPS=${ADLC_MODEL_SECOPS:-gemini-2.5-pro}
+      - ADLC_MODEL_ARBITRATOR=${ADLC_MODEL_ARBITRATOR:-o3-mini}
+      - ADLC_MODEL_CODE_SMALL=${ADLC_MODEL_CODE_SMALL:-qwen-2.5-coder-32b-instruct}
+      - SSL_CERT_FILE=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+    volumes:
+      - adlc_workspace:/app/workspace
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    networks:
+      - adlc-net
+    mem_limit: 512m
+    cpus: 0.75
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/livez"]
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    restart: on-failure
+
+  # ---------------------------------------------------------------------------
+  # 7. OPTIONAL SELF-HOSTED CLIPROXYAPI GATEWAY (Profile: local-cliproxy)
+  # ---------------------------------------------------------------------------
+  cliproxy:
+    image: ${ADLC_CLIPROXY_IMAGE:-eceasy/cli-proxy-api:latest}
+    container_name: adlc-cliproxy
+    profiles: ["local-cliproxy"]
+    ports:
+      - "127.0.0.1:${ADLC_CLIPROXY_PORT:-8317}:8317"
+    volumes:
+      - cliproxy_auths:/root/.cli-proxy-api
+    networks:
+      - adlc-net
+    mem_limit: 256m
+    cpus: 0.5
+    restart: on-failure
+
+  # ---------------------------------------------------------------------------
+  # 8. PLUGGABLE EXECUTION RUNNER (ADLC 3.2 — Decoupled Hands via CLIProxyAPI)
+  # ---------------------------------------------------------------------------
+  adlc-cliproxy-runner:
+    build:
+      context: .
+      dockerfile: runners/cliproxy_runner/Dockerfile.runner
+    container_name: adlc-cliproxy-runner
+    profiles: ["runner"]
+    user: "1000:1000"
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      adlc-orchestrator:
+        condition: service_healthy
+    environment:
+      - ADLC_BRAIN_URL=http://adlc-orchestrator:8080
+      - ADLC_WORKER_API_KEY=${ADLC_WORKER_API_KEY}
+      - ADLC_WORKER_ID=${ADLC_WORKER_ID:-cliproxy-runner-1}
+      - ADLC_RUNNER_DRIVER=${ADLC_RUNNER_DRIVER:-cliproxy_openai}
+      - ADLC_RUNNER_EXTERNAL_CMD=${ADLC_RUNNER_EXTERNAL_CMD:-}
+      - ADLC_RUNNER_GIT_PUSH=${ADLC_RUNNER_GIT_PUSH:-0}
+      - CLIPROXY_BASE_URL=${CLIPROXY_BASE_URL:-http://cliproxy:8317/v1}
+      - CLIPROXY_API_KEY=${CLIPROXY_API_KEY:-}
+      - SSL_CERT_FILE=${SSL_CERT_FILE:-/etc/ssl/certs/ca-certificates.crt}
+    volumes:
+      - /etc/ssl/certs/ca-certificates.crt:/etc/ssl/certs/ca-certificates.crt:ro
+    networks:
+      - adlc-net
+    mem_limit: 512m
+    cpus: 0.75
+    restart: unless-stopped
+
+networks:
+  adlc-net:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.0.0/16
+  adlc-sandbox-isolated:
+    driver: bridge
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.29.0.0/16
+
+volumes:
+  redis_data:
+  chroma_data:
+  pg_data:
+  adlc_workspace:
+  ninerouter_data:
+  cliproxy_auths:

@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADLC 2.3 — Interactive Simulators Hub (Workflow X-Ray &amp; Token FinOps)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --fg: #0f172a;
+      --card: #ffffff;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --surface: #f1f5f9;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --fg: #e2e8f0;
+        --card: #111827;
+        --muted: #94a3b8;
+        --border: #334155;
+        --primary: #3b82f6;
+        --success: #22c55e;
+        --surface: #1e293b;
+      }
+    }
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --fg: #e2e8f0;
+      --card: #111827;
+      --muted: #94a3b8;
+      --border: #334155;
+      --primary: #3b82f6;
+      --success: #22c55e;
+      --surface: #1e293b;
+    }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="antialiased m-0 p-0">
+  <main class="max-w-5xl mx-auto p-6 sm:p-10 space-y-8">
+    <header class="rounded-2xl border p-6 sm:p-8 space-y-4" style="background: var(--card); border-color: var(--border);">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+          <span class="px-2.5 py-1 rounded-full text-white" style="background: var(--primary);">ADLC 2.3 Control Plane</span>
+          <span class="px-2.5 py-1 rounded-full border" style="border-color: var(--border); color: var(--muted);">Interactive Architecture &amp; FinOps Demos</span>
+          <span class="px-2.5 py-1 rounded-full border" style="border-color: var(--border); color: var(--success);">CLIProxyAPI Live Verified</span>
+        </div>
+        <button id="themeBtn" type="button" class="px-3 py-1 rounded-lg text-xs font-medium border cursor-pointer" style="border-color: var(--border); background: var(--surface); color: var(--fg);">🌓 Theme</button>
+      </div>
+      <div class="space-y-2">
+        <h1 class="text-2xl sm:text-3xl font-bold tracking-tight">ADLC Interactive Simulators Hub</h1>
+        <p class="text-sm leading-relaxed" style="color: var(--muted);">
+          Bộ công cụ mô phỏng trực quan tương tác cho kiến trúc <strong>Agentic Development Lifecycle (ADLC)</strong> — giúp xem X-Ray từng bước luồng tư duy giữa <em>Deterministic 0-Token Control Plane</em> và <em>Multi-Model Anti-Bias Swarm</em>, đồng thời mô phỏng chi phí FinOps &amp; tiêu thụ Token ở quy mô doanh nghiệp.
+        </p>
+      </div>
+    </header>
+
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <article class="rounded-2xl border p-6 flex flex-col justify-between gap-5" style="background: var(--card); border-color: var(--border);">
+        <div class="space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--primary);">01 · Architecture &amp; Thinking X-Ray</div>
+          <h2 class="text-xl font-bold">ADLC Workflow Simulator (v2)</h2>
+          <p class="text-sm leading-relaxed" style="color: var(--muted);">
+            Mô phỏng tương tác toàn bộ sơ đồ 2 tầng (<strong>Layer A Control Plane</strong> + <strong>Layer B Hybrid Swarm</strong>). Soi dữ liệu JSON/SQL thật, AST Blast Radius, ChromaDB Gotchas, Debate 3 họ Anti-Bias và Docker Sandbox TDD Loop.
+          </p>
+          <ul class="text-xs space-y-1.5 list-disc pl-4" style="color: var(--muted);">
+            <li>Sơ đồ SVG động có hiệu ứng luồng dữ liệu &amp; chọn node trực tiếp</li>
+            <li>Phân tách rõ bước <strong>0-Token Deterministic</strong> vs <strong>LLM Reasoning</strong></li>
+            <li>Kèm kịch bản thực tế từ benchmark HSK Master WebApp &amp; ATS</li>
+          </ul>
+        </div>
+        <a href="./adlc_workflow_simulator.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white no-underline hover:opacity-90" style="background: var(--primary);">
+          Mở ADLC Workflow Simulator →
+        </a>
+      </article>
+
+      <article class="rounded-2xl border p-6 flex flex-col justify-between gap-5" style="background: var(--card); border-color: var(--border);">
+        <div class="space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: var(--success);">02 · Enterprise FinOps &amp; Token Economics</div>
+          <h2 class="text-xl font-bold">ADLC Token Consumption Simulator</h2>
+          <p class="text-sm leading-relaxed" style="color: var(--muted);">
+            So sánh <strong>Naive Agentic Swarm</strong> vs <strong>ADLC 2.0</strong> vs <strong>ADLC 2.1+</strong> theo số Feature, Hotfix, vòng lặp TDD, độ sâu Context và tỷ lệ Cache Hit R3. Tính tức thì Tổng Token, Chi phí/Tháng và <strong>CPAC</strong>.
+          </p>
+          <ul class="text-xs space-y-1.5 list-disc pl-4" style="color: var(--muted);">
+            <li>3 preset doanh nghiệp: Team 10 / 50 / 250 lập trình viên</li>
+            <li>Thanh kéo thời gian thực cập nhật biểu đồ &amp; bảng đối chiếu tức thì</li>
+            <li>Hiệu chuẩn theo đo kiểm FinOps thực tế (-98.34% tiering &amp; -74.04% cache)</li>
+          </ul>
+        </div>
+        <a href="./adlc_token_consumption_simulator.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white no-underline hover:opacity-90" style="background: var(--success);">
+          Mở Token &amp; FinOps Simulator →
+        </a>
+      </article>
+
+      <article class="rounded-2xl border p-6 flex flex-col justify-between gap-5" style="background: var(--card); border-color: var(--border);">
+        <div class="space-y-3">
+          <div class="text-xs font-semibold uppercase tracking-wider" style="color: #d97706;">03 · Live Head-to-Head Proof</div>
+          <h2 class="text-xl font-bold">Agent Team vs ADLC 2.3 Benchmark</h2>
+          <p class="text-sm leading-relaxed" style="color: var(--muted);">
+            Báo cáo đối đầu trực tiếp <strong>5 kịch bản doanh nghiệp</strong> giữa <em>Agent Team (All-Claude)</em> và <em>ADLC 2.3 Control Plane</em> chạy thật trên <code>OpenAI-compatible MaaS Gateway</code> (Run <code>bench-h2h-1796642863</code>).
+          </p>
+          <ul class="text-xs space-y-1.5 list-disc pl-4" style="color: var(--muted);">
+            <li><strong>-59.23% chi phí</strong> &amp; <strong>-40.05% token</strong> trên cùng 5 kịch bản</li>
+            <li><strong>118.8× nhanh hơn</strong> khi bắt xung đột file &amp; contract drift (0 token)</li>
+            <li><strong>0/4 vs 4/4</strong> rò rỉ PII/Secret + RBAC 403 / Anti-TOCTOU 409</li>
+          </ul>
+        </div>
+        <a href="./adlc_vs_agent_team_benchmark.html" class="inline-flex items-center justify-center px-4 py-2.5 rounded-xl text-sm font-semibold text-white no-underline hover:opacity-90" style="background: #d97706;">
+          Mở Live H2H Benchmark →
+        </a>
+      </article>
+    </section>
+
+    <section class="rounded-2xl border p-6 space-y-4" style="background: var(--card); border-color: var(--border);">
+      <h3 class="text-sm font-bold uppercase tracking-wider" style="color: var(--muted);">Live CLIProxyAPI Benchmark Highlights (ADLC v2.3.1)</h3>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+        <div class="rounded-xl p-3 border" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xl font-bold" style="color: var(--success);">98.34%</div>
+          <div class="text-xs mt-1" style="color: var(--muted);">FinOps Tiering Savings<br/>(code_small vs planner)</div>
+        </div>
+        <div class="rounded-xl p-3 border" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xl font-bold" style="color: var(--primary);">74.04%</div>
+          <div class="text-xs mt-1" style="color: var(--muted);">Turn-2 Prompt Cache Discount<br/>(5,510 / 5,532 tokens)</div>
+        </div>
+        <div class="rounded-xl p-3 border" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xl font-bold" style="color: var(--success);">0%</div>
+          <div class="text-xs mt-1" style="color: var(--muted);">PII / Secret Egress Leak<br/>(AWS, CCCD, DB URI)</div>
+        </div>
+        <div class="rounded-xl p-3 border" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xl font-bold" style="color: var(--primary);">3 / 3</div>
+          <div class="text-xs mt-1" style="color: var(--muted);">Anti-Bias Provider Triad<br/>(Anthropic · Google · OpenAI)</div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <script>
+    document.getElementById('themeBtn').addEventListener('click', function () {
+      const root = document.documentElement;
+      const dark = root.getAttribute('data-theme') === 'dark' ||
+        (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+      root.setAttribute('data-theme', dark ? 'light' : 'dark');
+    });
+  </script>
+</body>
+</html>

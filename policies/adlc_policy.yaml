@@ -1,0 +1,102 @@
+version: "2.2.0"
+name: "adlc-2.2-enterprise-policy"
+
+# Stage 1: Deterministic Hard Veto Rules (0 token — never overridden by LLM prompts)
+hard_veto:
+  max_security_risk: 8.0          # Security risk >= 8.0 triggers mandatory Tier 3 HITL
+  max_run_budget_usd: 2.00        # Budget cap per run (enforced atomically at runtime)
+  max_run_tokens: 100000          # Hard token cap per run (enforced atomically at runtime)
+  block_unencrypted_pii: true     # Nghị định 13/2023/NĐ-CP compliance
+  block_irreversible_prod: true   # Irreversible production mutations always require human approval
+  max_upload_size_mb: 15          # ATS Gotcha #04 file upload ceiling
+
+# Tier Classification Matrix (Blast Radius x Reversibility)
+autonomy_tiers:
+  tier_1_full_autonomy:
+    max_blast_radius_nodes: 3
+    requires_reversible: true
+    max_security_risk: 3.0
+    allowed_categories:
+      - "lint_fix"
+      - "unit_test"
+      - "local_refactor"
+      - "hotfix_isolated"
+  tier_2_autonomous_with_audit:
+    max_blast_radius_nodes: 15
+    requires_reversible: true
+    max_security_risk: 7.9
+    allowed_categories:
+      - "db_index"
+      - "cache_strategy"
+      - "architecture_tradeoff"
+      - "oss_library"
+      - "api_design"
+  tier_3_human_gate:
+    triggers:
+      - "pii_policy_violation"
+      - "budget_exceeded"
+      - "irreversible_action"
+      - "deadlock_after_max_rounds"
+      - "low_confidence_margin"
+      - "autonomy_demoted"
+
+# Stage 3: MCDA Trade-off Matrix Weights (normalized positive 0-10 scale)
+# Score = w_sla * SLA + w_cost * (10 - Cost) + w_security * (10 - Security_Risk) + w_reversibility * Reversibility
+mcda:
+  weights:
+    sla: 0.30
+    cost: 0.15
+    security: 0.40
+    reversibility: 0.15
+  min_confidence_margin: 0.80     # If Top1 - Top2 < 0.80 after round 2 -> escalate to Tier 3 HITL
+  max_debate_rounds: 2            # ACL 2025 finding: >2 rounds degrades accuracy via conformity drift
+
+# Circuit Breaker Defaults
+circuit_breaker:
+  sandbox_timeout_sec: 30
+  max_retries: 3
+
+# Earned & Expiring Autonomy Rules (SANS 2026)
+earned_autonomy:
+  max_override_rate: 0.05         # >5% human override rate triggers auto-demotion Tier 2 -> Tier 3
+  min_sample_size: 5
+  grant_ttl_days: 30
+  demote_on_model_change: true
+
+# ADLC 2.1 — R7 Gotcha Hygiene (scoped cross-project memory)
+gotcha_hygiene:
+  min_similarity: 0.25
+  require_scope_and_reason: true
+
+# ADLC 2.1 — Move 37 Challenger Calibration (Direct-Move trap filter)
+move37:
+  enabled_tiers:
+    - "tier_2"
+  enabled_task_types:
+    - "architecture_tradeoff"
+
+# ADLC 2.1 — Lightweight Post-Wave Supervisor Gate (0 tokens on read-only turns)
+supervisor:
+  enabled: true
+  min_tool_calls: 6
+  require_changes_or_tool_threshold: true
+
+# ADLC 2.2 — FinOps Runtime Budget Guard & Cache Discounting
+finops:
+  soft_downgrade_ratio: 0.80      # >= 80% of run USD/token cap -> auto-downgrade model to code_small
+  hard_stop_ratio: 1.00           # >= 100% -> HTTP 429 block + open Tier 3 HITL budget_topup ticket
+  cached_input_discount_ratio: 0.25  # Cached prompt input billed at 25% of full input token price
+  prefix_hash_ttl_sec: 86400      # 24h Redis TTL for R3 Prompt-Cache Prefix Guard
+  retry_max_attempts: 3
+  retry_base_delay_sec: 0.5
+
+# ADLC 2.2 — Closed-Loop 3-Tier HITL Governance (Anti-TOCTOU + Auto-Gotcha)
+hitl:
+  approval_ttl_hours: 24
+  fail_closed_on_expiry: true
+  require_diff_sha256: true
+  auto_gotcha_on_reject: true
+  default_budget_topup_usd: 2.00
+  default_budget_topup_tokens: 100000
+
+

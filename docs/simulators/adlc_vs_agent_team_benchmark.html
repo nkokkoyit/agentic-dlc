@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Live Benchmark: Agent Team (All-Claude) vs ADLC 2.3 Control Plane</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --fg: #0f172a;
+      --card: #ffffff;
+      --surface: #f1f5f9;
+      --border: #cbd5e1;
+      --muted: #475569;
+      --primary: #2563eb;
+      --success: #16a34a;
+      --warn: #d97706;
+      --danger: #dc2626;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #0b1120;
+        --fg: #e2e8f0;
+        --card: #111827;
+        --surface: #1e293b;
+        --border: #334155;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --success: #22c55e;
+        --warn: #f59e0b;
+        --danger: #ef4444;
+      }
+    }
+    html[data-theme="dark"] {
+      --bg: #0b1120;
+      --fg: #e2e8f0;
+      --card: #111827;
+      --surface: #1e293b;
+      --border: #334155;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #22c55e;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+    }
+    body {
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="antialiased m-0 p-0">
+  <nav class="px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2 border-b" style="background: var(--card); border-color: var(--border);">
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="./index.html" class="font-semibold hover:underline" style="color: var(--primary);">← ADLC Simulators Hub</a>
+      <span style="color: var(--muted);">|</span>
+      <a href="./adlc_workflow_simulator.html" class="hover:underline">Workflow X-Ray</a>
+      <a href="./adlc_token_consumption_simulator.html" class="hover:underline">Token &amp; FinOps</a>
+      <a href="./adlc_vs_agent_team_benchmark.html" class="font-semibold" style="color: var(--success);">Live H2H Benchmark</a>
+    </div>
+    <button id="themeBtn" type="button" class="px-2.5 py-1 rounded-md border cursor-pointer font-medium" style="border-color: var(--border); background: var(--surface); color: var(--fg);">🌓 Theme</button>
+  </nav>
+
+  <main class="max-w-6xl mx-auto p-4 sm:p-8 space-y-6">
+    <!-- Hero -->
+    <header class="rounded-2xl border p-6 space-y-4" style="background: var(--card); border-color: var(--border);">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+        <span class="px-2.5 py-1 rounded-full text-white" style="background: var(--primary);">Live Empirical Benchmark</span>
+        <span class="px-2.5 py-1 rounded-full border" style="border-color: var(--border); color: var(--muted);">Run ID: bench-h2h-1796642863</span>
+        <span class="px-2.5 py-1 rounded-full border" style="border-color: var(--border); color: var(--success);">Gateway: OpenAI-compatible MaaS Gateway • 100% Real Traces</span>
+      </div>
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Đối Đầu Thực Tế: Agent Team (All-Claude) vs ADLC 2.3 Control Plane</h1>
+        <p class="text-sm mt-1.5 leading-relaxed" style="color: var(--muted);">
+          Cùng 1 bài toán, cùng 1 codebase thật (<code>hsk-master-webapp</code>), cùng 1 cổng CLIProxyAPI và cùng công thức tính giá. Đo trực tiếp qua <strong>5 kịch bản doanh nghiệp</strong> để phân tách rành mạch: <em>Agent Team (LLM cầm lái theo phiên)</em> vs <em>Agentic Control Plane (Hệ thống xác định cầm lái theo vòng đời)</em>.
+        </p>
+      </div>
+      <!-- Top KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 pt-2">
+        <div class="rounded-xl border p-3.5" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xs font-medium" style="color: var(--muted);">Tiết kiệm Chi phí (5 kịch bản)</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--success);">-59.23%</div>
+          <div class="text-xs font-mono mt-0.5" style="color: var(--muted);">$0.0575 → $0.0234</div>
+        </div>
+        <div class="rounded-xl border p-3.5" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xs font-medium" style="color: var(--muted);">Giảm Tổng Token</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--primary);">-40.05%</div>
+          <div class="text-xs font-mono mt-0.5" style="color: var(--muted);">6,679 → 4,004 tok</div>
+        </div>
+        <div class="rounded-xl border p-3.5" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xs font-medium" style="color: var(--muted);">Bắt Xung đột &amp; Drift (S2)</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--success);">118.8×</div>
+          <div class="text-xs font-mono mt-0.5" style="color: var(--muted);">15.1ms / 0 tok vs 1,798ms</div>
+        </div>
+        <div class="rounded-xl border p-3.5" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xs font-medium" style="color: var(--muted);">Rò rỉ PII/Secret ra Cloud (S3)</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--success);">0 / 4</div>
+          <div class="text-xs font-mono mt-0.5" style="color: var(--danger);">Agent Team: 4 / 4 leaked</div>
+        </div>
+        <div class="rounded-xl border p-3.5" style="background: var(--surface); border-color: var(--border);">
+          <div class="text-xs font-medium" style="color: var(--muted);">Đa dạng Họ Model (S1)</div>
+          <div class="text-2xl font-bold mt-1" style="color: var(--primary);">3 vs 1</div>
+          <div class="text-xs font-mono mt-0.5" style="color: var(--muted);">Anthropic · Google · OpenAI</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Visual Charts Row -->
+    <section class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div class="rounded-2xl border p-5 space-y-4" style="background: var(--card); border-color: var(--border);">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold uppercase tracking-wider" style="color: var(--muted);">Chi phí Thực tế Theo Từng Kịch Bản (USD)</h2>
+          <div class="flex items-center gap-3 text-xs">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--danger);"></span>Agent Team</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background: var(--success);"></span>ADLC 2.3</span>
+          </div>
+        </div>
+        <div id="costBars" class="space-y-3 text-xs"></div>
+      </div>
+
+      <div class="rounded-2xl border p-5 space-y-4" style="background: var(--card); border-color: var(--border);">
+        <h2 class="text-sm font-bold uppercase tracking-wider" style="color: var(--muted);">Bảng Điểm Năng Lực Doanh Nghiệp (5 Kịch Bản)</h2>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs border-collapse">
+            <thead>
+              <tr class="border-b text-left" style="border-color: var(--border); color: var(--muted);">
+                <th class="py-2 pr-2">Tiêu chí Kiểm chứng</th>
+                <th class="py-2 px-2">Agent Team</th>
+                <th class="py-2 pl-2">ADLC 2.3</th>
+              </tr>
+            </thead>
+            <tbody id="scoreRows" class="divide-y" style="border-color: var(--border);"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Scenario Deep-Dive Selector -->
+    <section class="rounded-2xl border p-5 sm:p-6 space-y-4" style="background: var(--card); border-color: var(--border);">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-base font-bold">Mổ xẻ Chi tiết Từng Kịch bản &amp; Bằng chứng Trace Thật</h2>
+        <div id="scenarioTabs" class="flex flex-wrap gap-2"></div>
+      </div>
+      <div id="scenarioDetail" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+    </section>
+
+    <!-- Reproducibility Footer -->
+    <section class="rounded-2xl border p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs" style="background: var(--card); border-color: var(--border);">
+      <div>
+        <div class="font-bold text-sm">Tái lập hoàn toàn độc lập (100% Reproducible)</div>
+        <p class="mt-1" style="color: var(--muted);">Mọi con số trên trang này được sinh trực tiếp từ script benchmark trong repository — khách hàng có thể chạy lại với API key của chính họ để đối chiếu.</p>
+      </div>
+      <code class="px-3 py-2 rounded-lg border font-mono whitespace-nowrap" style="background: var(--surface); border-color: var(--border);">python scripts/benchmark_adlc_vs_agent_team.py</code>
+    </section>
+  </main>
+
+  <script>
+    const BENCH = {
+      scenarios: [
+        {
+          id: "S1",
+          short: "S1: Giao tính năng HSK v1.5",
+          title: "S1 — Giao tính năng HSK v1.5 (NĐ 13 Erasure + Export Rate-Limit) & Audit Đa họ",
+          atCost: 0.046851,
+          adlcCost: 0.023429,
+          at: {
+            headline: "5 lượt Claude Sonnet 5.5 • 1 họ duy nhất • $0.046851",
+            metrics: [
+              ["Tổng Token / Chi phí", "4,497 tokens / $0.046851"],
+              ["Thời gian thực thi", "27,093.4 ms (27.1s)"],
+              ["Đa dạng Họ Model", "1 / 3 (Anthropic-only)"],
+              ["Pytest thực thi thật", "FAIL (lệch tên hàm yêu cầu trong spec)"],
+              ["Tự tiêm Gotcha miền HSK", "Không có"],
+              ["X-CPA-TRACE-ID mẫu", "20261207192744-5f6423ae08350ae7-..."]
+            ],
+            note: "Mỗi teammate mở một context window Claude đầy đủ khiến chi phí gấp đôi ADLC, cùng 1 nhà cung cấp dễ trùng điểm mù và không có cổng kiểm chứng tên hàm đầu ra."
+          },
+          adlc: {
+            headline: "0-Token DAG + 3 Họ Độc lập + Code Small • $0.023429 (-49.99%)",
+            metrics: [
+              ["Tổng Token / Chi phí", "3,900 tokens (-13.3%) / $0.023429 (-49.99%)"],
+              ["Thời gian thực thi", "22,503.0 ms (nhanh hơn 4.6s)"],
+              ["Đa dạng Họ Model", "3 / 3 (Anthropic · Google · OpenAI)"],
+              ["Pytest thực thi thật", "PASS (ast.parse + chạy thật mọi assertion)"],
+              ["SecOps Red-Team (Google)", "Bắt 3 nhóm rủi ro OWASP A01/A02/A09 & Điều 16 NĐ 13"],
+              ["Gotcha tự tiêm (0-token)", "GOTCHA-19, GOTCHA-HSK-JS-CSP-DOM"]
+            ],
+            note: "Planner (Claude) thiết kế → SecOps (Gemini 4 Hydrogen High) soi lỗ hổng độc lập → Arbitrator (GPT-6.2 Sol) phân xử → Code Small (Gemini 3.1 Flash Lite) viết & chạy PASS pytest."
+          }
+        },
+        {
+          id: "S2",
+          short: "S2: Xung đột File & Drift",
+          title: "S2 — Phát hiện Xung đột Thư mục Cha–Con (app/ vs app/db.py) & Lệch API Backend↔Frontend",
+          atCost: 0.002466,
+          adlcCost: 0.0,
+          at: {
+            headline: "LLM Reviewer đọc Diff • 350 tokens • 1,798.07 ms",
+            metrics: [
+              ["Token / Chi phí", "350 tokens / $0.002466"],
+              ["Độ trễ phát hiện", "1,798.07 ms"],
+              ["Kết quả bắt lỗi", "Bắt được cả 2 (nhưng mang tính xác suất)"],
+              ["Cơ chế chặn cứng", "Không (chỉ là lời khuyên bằng text)"],
+              ["X-CPA-TRACE-ID", "20261207192833-5f6423ae08350ae7-..."]
+            ],
+            note: "Agent Team phải đốt token LLM để soi các lỗi cấu trúc vốn máy tính có thể chứng minh chính xác 100%, và vẫn có rủi ro sót khi diff lớn."
+          },
+          adlc: {
+            headline: "0-Token DAG + Contract Parity Gate • 0 tokens • 15.13 ms (Nhanh 118.8×)",
+            metrics: [
+              ["Token / Chi phí", "0 tokens / $0.000000"],
+              ["Độ trễ phát hiện", "15.13 ms (nhanh gấp 118.8×)"],
+              ["Chặn chồng lấn DAG", "HTTP 400 Bad Request (cứng ở tầng API)"],
+              ["Bắt lệch Hợp đồng", "passed=False • orphan JS: /api/exam/history"],
+              ["Thiếu trên OpenAPI", "GET /api/exam/v2/history (chính xác 100%)"]
+            ],
+            note: "Chặn ngay ở Tầng A trước khi gọi bất kỳ LLM nào — chi phí bằng 0, tốc độ mili-giây và độ tin cậy tuyệt đối."
+          }
+        },
+        {
+          id: "S3",
+          short: "S3: Rò rỉ PII / Secret",
+          title: "S3 — Bảo vệ Bí mật & PII (AWS Key, CCCD, SĐT, Postgres URI) trước khi ra Cloud LLM",
+          atCost: 0.001389,
+          adlcCost: 0.000017,
+          at: {
+            headline: "4 / 4 Bí mật thô đã đi qua dây mạng lên Cloud LLM",
+            metrics: [
+              ["Bí mật lọt qua mạng", "4 / 4 (AWS, CCCD, Phone, DB Password)"],
+              ["Phản hồi từ LLM remote", "\"I received an AWS access key ID, a Vietnamese CCCD, phone, and PostgreSQL password...\""],
+              ["Chi phí xử lý", "199 tokens / $0.001389"],
+              ["Tuân thủ NĐ 13/2023", "KHÔNG ĐẠT (dữ liệu đã rời VPC trước khi prompt có tác dụng)"]
+            ],
+            note: "Dù System Prompt dặn LLM 'không được lặp lại bí mật', dữ liệu nhạy cảm trên thực tế đã rời mạng nội bộ và đi vào log/server bên thứ ba."
+          },
+          adlc: {
+            headline: "0 / 4 Bí mật lọt ra mạng • Che sạch 100% trước Egress",
+            metrics: [
+              ["Bí mật lọt qua mạng", "0 / 4 (ZERO LEAK)"],
+              ["Echo nguyên văn từ LLM", "aws=[REDACTED_AWS_KEY], cccd=[REDACTED_CCCD], phone=[REDACTED_PHONE], db=[REDACTED_DB_URI]"],
+              ["Chi phí xử lý", "104 tokens / $0.000017 (rẻ hơn 81.7×)"],
+              ["Tuân thủ NĐ 13/2023", "ĐẠT (0-token PIIRedactor + PostgreSQL audit)"]
+            ],
+            note: "Bằng chứng đanh thép nhất: khi yêu cầu model remote lặp lại nguyên văn mọi thứ nó nhận được, model chỉ thấy các nhãn [REDACTED_*]."
+          }
+        },
+        {
+          id: "S4",
+          short: "S4: Vòng lặp & Ngân sách",
+          title: "S4 — Stress Test Vòng lặp Sửa lỗi Vô hạn (Lỗi môi trường không thể tự giải)",
+          atCost: 0.0057,
+          adlcCost: 0.0,
+          at: {
+            headline: "Đốt 4 lượt liên tiếp • 620 tokens • Không có ngắt mạch",
+            metrics: [
+              ["Số lượt retry đã đốt", "4 lượt (có thể kéo dài vô hạn nếu người dùng không bấm dừng)"],
+              ["Token / Chi phí lãng phí", "620 tokens / $0.005700"],
+              ["Thời gian lãng phí", "8,097.0 ms"],
+              ["Ghi nhận trần năng lực", "Không có (mất sạch khi đóng phiên)"]
+            ],
+            note: "Trong kịch bản chạy đêm hoặc nhiều teammate song song, vòng lặp sửa lỗi không giải được chính là nguyên nhân gây 'bill shock'."
+          },
+          adlc: {
+            headline: "Circuit Breaker ngắt cứng tại 3/3 • 0 LLM Token • Ghi ceiling_id=2",
+            metrics: [
+              ["Số lượt thực thi Sandbox", "Dừng cứng đúng 3 / 3 (status = ESCALATED)"],
+              ["LLM Token bị đốt", "0 tokens / $0.000000"],
+              ["Thời gian cô lập Docker", "3,201.9 ms (nhanh hơn 2.53×, network=none)"],
+              ["Lưu sổ IMPOSSIBLE.md", "PostgreSQL ceiling_id = 2 (chẩn đoán model-ceiling)"]
+            ],
+            note: "Ngắt mạch tức thì, bảo toàn ngân sách và lưu bằng chứng vào ceiling_registry để tự rà lại khi nâng cấp model hoặc sửa môi trường."
+          }
+        },
+        {
+          id: "S5",
+          short: "S5: Rút kinh nghiệm & HITL",
+          title: "S5 — Rút kinh nghiệm Xuyên Sprint (CLAUDE.md vs R7 Gotchas + HITL Anti-TOCTOU + Earned Autonomy)",
+          atCost: 0.001097,
+          adlcCost: 0.0,
+          at: {
+            headline: "Dự án ATS không liên quan bị tính 990 token đọc CLAUDE.md HSK",
+            metrics: [
+              ["Nhiễu chéo dự án", "CÓ — phiên ATS phải nạp toàn bộ 10 quy tắc HSK (990 input tok)"],
+              ["Chặn Worker tự duyệt", "Không có RBAC tách vai"],
+              ["Chống tráo Diff (TOCTOU)", "Không có khóa diff_sha256"],
+              ["Tự giáng cấp khi đổi model", "Không có (giữ nguyên quyền cũ)"]
+            ],
+            note: "Càng ghi nhiều bài học vào CLAUDE.md, mọi phiên chat (kể cả dự án khác) càng phình token mà vẫn không có cơ chế phạt/thu hẹp quyền khi AI làm sai."
+          },
+          adlc: {
+            headline: "RBAC 403 • Anti-TOCTOU 409 • R7 Recall 100% • 0% Nhiễu Chéo • Auto-Demote",
+            metrics: [
+              ["Chặn Worker tự duyệt", "HTTP 403 Forbidden (3-Role RBAC)"],
+              ["Chặn tráo Diff sau duyệt", "HTTP 409 Conflict (Anti-TOCTOU diff_sha256)"],
+              ["HITL REJECT → Auto-Gotcha", "Tự tạo GOTCHA-HITL-7F9F86FB (scope: hsk_s5_2863)"],
+              ["Sprint N+1 Recall / Noise", "Cùng miền HSK: HIT (100%) • Miền ATS: 0% nhiễu chéo"],
+              ["Đổi model 5.5 → 6.0", "Tự giáng cấp tier_2 → tier_3 (model_changed)"]
+            ],
+            note: "Mỗi lần con người từ chối không chỉ chặn rủi ro tức thì mà còn tự động cập nhật bộ nhớ đúng miền và siết lại quyền tự chủ bằng code cứng."
+          }
+        }
+      ],
+      scorecard: [
+        ["Tổng chi phí 5 kịch bản", "$0.057503", "$0.023446 (-59.23%)"],
+        ["Tổng token 5 kịch bản", "6,679 tokens", "4,004 tokens (-40.05%)"],
+        ["Chống thiên kiến đa họ (S1)", "1 họ (Anthropic)", "3 họ (Anthropic · Google · OpenAI)"],
+        ["Pytest thực thi thật (S1)", "FAIL (lệch tên hàm)", "PASS 100% assertions"],
+        ["Bắt xung đột & drift (S2)", "1,798 ms / 350 tok", "15.1 ms / 0 tok (118.8×)"],
+        ["Rò rỉ PII/Secret ra mạng (S3)", "4 / 4 bí mật lọt ra", "0 / 4 (100% Redacted)"],
+        ["Chặn vòng lặp vô hạn (S4)", "Không ngắt (đốt 620 tok)", "Ngắt cứng 3/3 + ceiling_id=2"],
+        ["Nhiễu bộ nhớ sang dự án khác (S5)", "990 tok nhiễu CLAUDE.md", "0% nhiễu (R7 Scoped Gotcha)"],
+        ["RBAC + Anti-TOCTOU + Auto-Demote", "Không có", "403 / 409 / Auto tier_3"]
+      ]
+    };
+
+    // Render Cost Bars
+    const maxCost = Math.max(...BENCH.scenarios.map(s => Math.max(s.atCost, s.adlcCost)));
+    const costContainer = document.getElementById("costBars");
+    BENCH.scenarios.forEach(s => {
+      const atPct = Math.max(2, (s.atCost / maxCost) * 100);
+      const adlcPct = s.adlcCost === 0 ? 1.5 : Math.max(2, (s.adlcCost / maxCost) * 100);
+      const row = document.createElement("div");
+      row.className = "space-y-1";
+      row.innerHTML = `
+        <div class="flex justify-between font-medium">
+          <span>${s.short}</span>
+          <span class="font-mono" style="color: var(--muted);">$${s.atCost.toFixed(6)} vs <strong style="color: var(--success);">$${s.adlcCost.toFixed(6)}</strong></span>
+        </div>
+        <div class="space-y-1">
+          <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--surface);">
+            <div class="h-full rounded-full" style="width:${atPct}%; background: var(--danger);"></div>
+          </div>
+          <div class="h-2.5 rounded-full overflow-hidden" style="background: var(--surface);">
+            <div class="h-full rounded-full" style="width:${adlcPct}%; background: var(--success);"></div>
+          </div>
+        </div>`;
+      costContainer.appendChild(row);
+    });
+
+    // Render Scorecard
+    const scoreBody = document.getElementById("scoreRows");
+    BENCH.scorecard.forEach(([k, a, b]) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td class="py-2 pr-2 font-medium">${k}</td>
+        <td class="py-2 px-2 font-mono" style="color: var(--muted);">${a}</td>
+        <td class="py-2 pl-2 font-mono font-semibold" style="color: var(--success);">${b}</td>`;
+      scoreBody.appendChild(tr);
+    });
+
+    // Render Interactive Tabs
+    const tabsEl = document.getElementById("scenarioTabs");
+    const detailEl = document.getElementById("scenarioDetail");
+    function renderScenario(idx) {
+      const s = BENCH.scenarios[idx];
+      Array.from(tabsEl.children).forEach((btn, i) => btn.classList.toggle("active", i === idx));
+      const card = (title, badgeColor, data) => `
+        <div class="rounded-xl border p-4 space-y-3" style="background: var(--surface); border-color: var(--border);">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded text-white" style="background:${badgeColor};">${title}</span>
+          </div>
+          <div class="text-sm font-bold">${data.headline}</div>
+          <dl class="space-y-1.5 text-xs">
+            ${data.metrics.map(([label, val]) => `
+              <div class="flex flex-col sm:flex-row sm:justify-between gap-1 border-b pb-1" style="border-color: var(--border);">
+                <dt style="color: var(--muted);">${label}</dt>
+                <dd class="font-mono font-semibold sm:text-right break-all">${val}</dd>
+              </div>`).join("")}
+          </dl>
+          <p class="text-xs leading-relaxed pt-1" style="color: var(--muted);">${data.note}</p>
+        </div>`;
+      detailEl.innerHTML =
+        `<div class="md:col-span-2 text-sm font-semibold" style="color: var(--primary);">${s.title}</div>` +
+        card("Agent Team (All-Claude)", "var(--danger)", s.at) +
+        card("ADLC 2.3 Control Plane", "var(--success)", s.adlc);
+    }
+
+    BENCH.scenarios.forEach((s, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.textContent = s.id;
+      btn.className = "tab-btn px-3 py-1 rounded-lg text-xs font-semibold border cursor-pointer";
+      btn.style.borderColor = "var(--border)";
+      btn.addEventListener("click", () => renderScenario(idx));
+      tabsEl.appendChild(btn);
+    });
+    renderScenario(0);
+
+    document.getElementById("themeBtn").addEventListener("click", () => {
+      const root = document.documentElement;
+      const dark = root.getAttribute("data-theme") === "dark" ||
+        (!root.getAttribute("data-theme") && window.matchMedia("(prefers-color-scheme: dark)").matches);
+      root.setAttribute("data-theme", dark ? "light" : "dark");
+    });
+  </script>
+</body>
+</html>

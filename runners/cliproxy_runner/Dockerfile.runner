@@ -1,0 +1,16 @@
+FROM python:3.12-slim
+
+RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    pip install --no-cache-dir httpx==0.28.1 pytest==8.3.4 "ruff>=0.15.0,<0.18.0"
+
+RUN useradd -m -u 1000 -s /bin/sh runner && \
+    mkdir -p /runner /tmp/adlc-runner-workspaces && \
+    chown -R runner:runner /runner /tmp/adlc-runner-workspaces
+
+WORKDIR /runner
+COPY runners/cliproxy_runner/runner.py /runner/runner.py
+RUN chown runner:runner /runner/runner.py
+
+USER 1000:1000
+ENTRYPOINT ["python3", "/runner/runner.py"]

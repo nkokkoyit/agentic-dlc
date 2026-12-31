@@ -1,0 +1,28 @@
+FROM python:3.12-slim
+
+WORKDIR /app
+
+# Only minimal runtime utilities — Docker access goes strictly through docker-socket-proxy over HTTP
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY policies ./policies
+COPY skills ./skills
+COPY app ./app
+
+# Run orchestrator strictly as non-root UID 1000 matching sandbox UID (eliminates chmod 0777)
+RUN useradd -m -u 1000 -s /bin/sh adlc && \
+    mkdir -p /app/workspace && \
+    chown -R 1000:1000 /app
+
+USER 1000:1000
+ENV PYTHONUNBUFFERED=1
+
+EXPOSE 8080
+
+CMD ["uvicorn", "app.main_orchestrator:app", "--host", "0.0.0.0", "--port", "8080"]

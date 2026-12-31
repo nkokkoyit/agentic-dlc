@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mô phỏng Token &amp; Chi phí FinOps: Naive Swarm vs ADLC 2.0 vs ADLC 2.1</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style id="adlc-standalone-theme">
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #1e293b;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #0d9488;
+      --chart-3: #d97706;
+      --chart-4: #7c3aed;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --background: #0b1120;
+        --foreground: #e2e8f0;
+        --card: #111827;
+        --content: #1e293b;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #e2e8f0;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #cbd5e1;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --chart-1: #60a5fa;
+        --chart-2: #2dd4bf;
+        --chart-3: #fbbf24;
+        --chart-4: #a78bfa;
+      }
+    }
+    html[data-theme="dark"] {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --content: #1e293b;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --code-foreground: #cbd5e1;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-1: #60a5fa;
+      --chart-2: #2dd4bf;
+      --chart-3: #fbbf24;
+      --chart-4: #a78bfa;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav class="bg-[var(--card)] border-b border-[var(--border)] px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="./index.html" class="font-semibold text-[var(--primary)] hover:underline">← ADLC Simulators Hub</a>
+      <span class="text-[var(--muted-foreground)]">|</span>
+      <a href="./adlc_workflow_simulator.html" class="hover:underline text-[var(--foreground)]">Workflow X-Ray Simulator</a>
+      <a href="./adlc_token_consumption_simulator.html" class="hover:underline text-[var(--foreground)]">Token &amp; FinOps Simulator</a>
+    </div>
+    <button type="button" id="adlcThemeToggle" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-medium cursor-pointer">🌓 Theme</button>
+  </nav>
+  <div class="max-w-7xl mx-auto p-4 sm:p-6 space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">Enterprise FinOps Simulator</span>
+          <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">Hiệu chuẩn theo Trace 9Router thực tế (HSK &amp; ATS)</span>
+        </div>
+        <div class="flex flex-wrap gap-2" id="presetBar">
+          <button type="button" data-preset="startup" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer">Team Nhỏ (10 dev)</button>
+          <button type="button" data-preset="midsize" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Doanh nghiệp Vừa (50 dev)</button>
+          <button type="button" data-preset="enterprise" class="preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] bg-[var(--content)] cursor-pointer">Tập đoàn (250 dev)</button>
+        </div>
+      </div>
+      <div>
+        <h1 class="text-lg sm:text-xl font-bold tracking-tight">Mô phỏng Tiêu thụ Token &amp; Chi phí: Agentic Swarm Ban đầu vs ADLC 2.0 vs ADLC 2.1</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+          Điều chỉnh khối lượng Feature, Hotfix, độ sâu ngữ cảnh và tỷ lệ Cache Hit để thấy rõ sự chênh lệch về <strong>Tổng Token</strong>, <strong>Chi phí/Tháng</strong>, <strong>CPAC (Chi phí trên mỗi thay đổi được nghiệm thu)</strong> và <strong>Token lãng phí do Rework/Slop</strong>.
+        </p>
+      </div>
+    </header>
+
+    <!-- Interactive Controls -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">1. Tham số Vận hành Doanh nghiệp (Kéo để mô phỏng tức thì)</h2>
+        <span class="text-xs text-[var(--muted-foreground)]">Đơn giá 9Router tham chiếu: Planner $3/$15 • SecOps $1.5/$6 • Small $0.20/$0.60 (per 1M tokens)</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Feature lớn / tháng</span><span id="vFeat" class="font-mono font-bold">80</span></div>
+          <input id="inFeat" type="range" min="10" max="500" step="10" value="80" class="w-full accent-[var(--primary)]" />
+          <div class="text-[var(--muted-foreground)]">Multi-file / Full DAG + Debate</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Hotfix / Bug nhỏ / tháng</span><span id="vHot" class="font-mono font-bold">200</span></div>
+          <input id="inHot" type="range" min="20" max="1500" step="20" value="200" class="w-full accent-[var(--primary)]" />
+          <div class="text-[var(--muted-foreground)]">ADLC 2.0+ bật Hotfix Shortcut</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Vòng lặp TDD trung bình</span><span id="vTurns" class="font-mono font-bold">4</span></div>
+          <input id="inTurns" type="range" min="2" max="10" step="1" value="4" class="w-full accent-[var(--warning)]" />
+          <div class="text-[var(--muted-foreground)]">Độ dài hội thoại DevPod/task</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Độ sâu Context (K tok)</span><span id="vCtx" class="font-mono font-bold">16K</span></div>
+          <input id="inCtx" type="range" min="4" max="64" step="4" value="16" class="w-full accent-[var(--warning)]" />
+          <div class="text-[var(--muted-foreground)]">Codebase + Spec + Gotchas</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1.5">
+          <div class="flex justify-between"><span class="text-[var(--muted-foreground)]">Cache Hit R3 (ADLC 2.1)</span><span id="vCache" class="font-mono font-bold">70%</span></div>
+          <input id="inCache" type="range" min="30" max="85" step="5" value="70" class="w-full accent-[var(--success)]" />
+          <div class="text-[var(--muted-foreground)]">Input cached giảm 90% giá</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Top KPI Cards -->
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-4" id="kpiCards"></section>
+
+    <!-- Charts Row -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+      <!-- Left: Stacked Token & Cost Breakdown SVG -->
+      <section class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">2. Phân rã Token &amp; Chi phí Theo 5 Nguồn Tiêu thụ (1 Feature Chuẩn)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">So sánh trực tiếp nơi token bị đốt và cách ADLC 2.0 / 2.1 cắt giảm từng tầng</p>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" id="modeCost" class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer">Xem Chi phí (USD)</button>
+            <button type="button" id="modeTokens" class="px-2.5 py-1 rounded text-xs font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] cursor-pointer">Xem Lượng Token</button>
+          </div>
+        </div>
+        <div id="breakdownChart" class="w-full overflow-x-auto"></div>
+        <div id="legendRow" class="flex flex-wrap gap-3 text-xs text-[var(--muted-foreground)] pt-1"></div>
+      </section>
+
+      <!-- Right: Monthly Enterprise TCO & CPAC Comparison -->
+      <section class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3 min-w-0">
+        <div>
+          <h2 class="text-sm font-bold">3. Chi phí Tháng &amp; CPAC (Cost per Accepted Change)</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Đã tính cả tỷ lệ thất bại/rework (AI Slop Revert Rate) ở mỗi thế hệ</p>
+        </div>
+        <div id="monthlyChart" class="w-full overflow-x-auto"></div>
+        <div id="savingsCallout" class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] text-xs space-y-1.5"></div>
+      </section>
+    </div>
+
+    <!-- Detailed Comparison Matrix -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">4. Bảng Đối chiếu Cơ chế Tiết kiệm &amp; Rủi ro Quản trị (3 Thế hệ)</h2>
+        <span class="text-xs text-[var(--muted-foreground)]">Số liệu cập nhật động theo thanh trượt phía trên</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs" id="compareTable"></table>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const PRESETS = {
+      startup: { feat: 25, hot: 80, turns: 3, ctx: 12, cache: 65 },
+      midsize: { feat: 80, hot: 200, turns: 4, ctx: 16, cache: 70 },
+      enterprise: { feat: 320, hot: 900, turns: 6, ctx: 32, cache: 75 }
+    };
+
+    const SEGMENTS = [
+      { key: 'plan', label: 'P0–P1 Planning & RAG', color: 'var(--chart-1)' },
+      { key: 'debate', label: 'P2 Debate / Move 37', color: 'var(--chart-2)' },
+      { key: 'dev', label: 'P3 DevPod Execution', color: 'var(--chart-3)' },
+      { key: 'verify', label: 'P4 Verify / Supervisor', color: 'var(--chart-4)' },
+      { key: 'rework', label: 'Lãng phí (Retry / Slop / Cache-Miss)', color: 'var(--error)' }
+    ];
+
+    let viewMode = 'cost'; // cost | tokens
+
+    function computeModels(feat, hot, turns, ctxK, cachePct) {
+      const ctx = ctxK * 1000;
+      const cacheRate21 = cachePct / 100;
+
+      // Pricing per 1M tokens (input, output)
+      const P_FRONTIER = { in: 3.00, out: 15.00 }; // Planner / Frontier reasoning
+      const P_SECOPS = { in: 1.50, out: 6.00 };    // Review tier
+      const P_SMALL = { in: 0.20, out: 0.60 };     // Small coder tier (cx/gpt-6-luna)
+
+      function calcCost(tin, tout, price, cachedShare) {
+        const uncachedIn = tin * (1 - cachedShare);
+        const cachedIn = tin * cachedShare;
+        return (uncachedIn * price.in + cachedIn * (price.in * 0.10) + tout * price.out) / 1e6;
+      }
+
+      // ------------------------------------------------------------------
+      // 1. NAIVE AGENTIC SWARM (100% Frontier, no shortcut, noisy RAG, 0% cache, high rework)
+      // ------------------------------------------------------------------
+      const nPlanIn = ctx * 2.4;      // full repo dump + unscoped docs
+      const nPlanOut = 4200;
+      const nDebIn = ctx * 3.0;       // 4 free-form debate rounds
+      const nDebOut = 4800;
+      const nDevIn = ctx * turns * 1.6; // mutating system prompt -> 0% cache
+      const nDevOut = 3200 * turns;
+      const nVerIn = ctx * 1.8;       // LLM reviewer on every turn
+      const nVerOut = 2800;
+      // Rework & unbounded retries (~38% wasted tokens from slop, loops, collisions)
+      const nSubIn = nPlanIn + nDebIn + nDevIn + nVerIn;
+      const nSubOut = nPlanOut + nDebOut + nDevOut + nVerOut;
+      const nRewIn = nSubIn * 0.38;
+      const nRewOut = nSubOut * 0.38;
+
+      const naiveFeatSegs = {
+        plan: { tok: nPlanIn + nPlanOut, cost: calcCost(nPlanIn, nPlanOut, P_FRONTIER, 0) },
+        debate: { tok: nDebIn + nDebOut, cost: calcCost(nDebIn, nDebOut, P_FRONTIER, 0) },
+        dev: { tok: nDevIn + nDevOut, cost: calcCost(nDevIn, nDevOut, P_FRONTIER, 0) },
+        verify: { tok: nVerIn + nVerOut, cost: calcCost(nVerIn, nVerOut, P_FRONTIER, 0) },
+        rework: { tok: nRewIn + nRewOut, cost: calcCost(nRewIn, nRewOut, P_FRONTIER, 0) }
+      };
+      // Naive runs almost full pipeline even for hotfix (65% of feature cost)
+      const naiveFeatTok = Object.values(naiveFeatSegs).reduce((a, b) => a + b.tok, 0);
+      const naiveFeatCost = Object.values(naiveFeatSegs).reduce((a, b) => a + b.cost, 0);
+      const naiveHotTok = naiveFeatTok * 0.62;
+      const naiveHotCost = naiveFeatCost * 0.62;
+      const naiveAcceptRate = 0.68; // 32% human revert / rejected PRs
+
+      // ------------------------------------------------------------------
+      // 2. ADLC 2.0 (9Router 3-tier MaaS + RTK -25% + Hotfix Shortcut + Circuit Breaker 3 retries)
+      //    Still has: unscoped RAG bloat (+18%), ~20% cache hit, Round-1 tie rework (12%)
+      // ------------------------------------------------------------------
+      const a20PlanIn = ctx * 1.15 * 0.75; // RTK reduces input ~25%, but unscoped Gotchas add noise
+      const a20PlanOut = 2400;
+      const a20DebIn = ctx * 0.90 * 0.75;  // 2 independent AAD drafts (planner + secops)
+      const a20DebOut = 1800;
+      const a20DevIn = ctx * turns * 0.75; // code_small tier, low cache hit (~20%)
+      const a20DevOut = 2000 * turns;
+      const a20VerIn = ctx * 0.35;         // Deterministic sandbox handles pytest/ruff (0 tok); light secops check
+      const a20VerOut = 800;
+      const a20RewIn = (a20PlanIn + a20DevIn) * 0.14; // Round-1 tie rework + cross-domain gotcha confusion
+      const a20RewOut = (a20PlanOut + a20DevOut) * 0.14;
+
+      const adlc20FeatSegs = {
+        plan: { tok: a20PlanIn + a20PlanOut, cost: calcCost(a20PlanIn, a20PlanOut, P_FRONTIER, 0.15) },
+        debate: { tok: a20DebIn + a20DebOut, cost: calcCost(a20DebIn * 0.5, a20DebOut * 0.5, P_FRONTIER, 0.1) + calcCost(a20DebIn * 0.5, a20DebOut * 0.5, P_SECOPS, 0.1) },
+        dev: { tok: a20DevIn + a20DevOut, cost: calcCost(a20DevIn, a20DevOut, P_SMALL, 0.20) },
+        verify: { tok: a20VerIn + a20VerOut, cost: calcCost(a20VerIn, a20VerOut, P_SECOPS, 0.15) },
+        rework: { tok: a20RewIn + a20RewOut, cost: calcCost(a20RewIn, a20RewOut, P_SMALL, 0.10) + calcCost(a20RewIn * 0.25, a20RewOut * 0.25, P_FRONTIER, 0) }
+      };
+      const adlc20FeatTok = Object.values(adlc20FeatSegs).reduce((a, b) => a + b.tok, 0);
+      const adlc20FeatCost = Object.values(adlc20FeatSegs).reduce((a, b) => a + b.cost, 0);
+      // Hotfix shortcut skips P0 & P2 -> runs small model TDD + :ro sandbox (~14% of feature tokens, ~5% cost!)
+      const adlc20HotIn = ctx * 0.35 * 2;
+      const adlc20HotOut = 1400;
+      const adlc20HotTok = adlc20HotIn + adlc20HotOut;
+      const adlc20HotCost = calcCost(adlc20HotIn, adlc20HotOut, P_SMALL, 0.20);
+      const adlc20AcceptRate = 0.88; // 12% revert / rework
+
+      // ------------------------------------------------------------------
+      // 3. ADLC 2.1 (R7 Scoped RAG + R3 Cache Prefix Guard + Gated Supervisor + Move 37 Tier-2 + Ceiling Registry)
+      // ------------------------------------------------------------------
+      const a21PlanIn = ctx * 0.82 * 0.72; // R7 trims cross-domain Gotcha noise (-28%) + RTK
+      const a21PlanOut = 2100;
+      // Move 37 adds 1 challenger call on Tier-2 architecture (~+20% debate tokens), prevents costly bad architecture!
+      const a21DebIn = ctx * 1.05 * 0.72;
+      const a21DebOut = 2150;
+      const a21DevIn = ctx * turns * 0.68; // Cleaner spec + Step 0 harness -> fewer detours + R3 warm cache!
+      const a21DevOut = 1750 * turns;
+      // Gated Supervisor: 0 tokens on read-only turns; runs code_small once after Wave 2 changes
+      const a21VerIn = ctx * 0.22;
+      const a21VerOut = 450;
+      // Minimal rework (~4%): Round-1 low-margin guard + Nested ownership check + ceiling_registry stops futile loops
+      const a21RewIn = (a21DevIn) * 0.04;
+      const a21RewOut = (a21DevOut) * 0.04;
+
+      const adlc21FeatSegs = {
+        plan: { tok: a21PlanIn + a21PlanOut, cost: calcCost(a21PlanIn, a21PlanOut, P_FRONTIER, cacheRate21 * 0.7) },
+        debate: { tok: a21DebIn + a21DebOut, cost: calcCost(a21DebIn * 0.4, a21DebOut * 0.4, P_FRONTIER, cacheRate21 * 0.5) + calcCost(a21DebIn * 0.6, a21DebOut * 0.6, P_SECOPS, cacheRate21 * 0.5) },
+        dev: { tok: a21DevIn + a21DevOut, cost: calcCost(a21DevIn, a21DevOut, P_SMALL, cacheRate21) },
+        verify: { tok: a21VerIn + a21VerOut, cost: calcCost(a21VerIn, a21VerOut, P_SMALL, cacheRate21) },
+        rework: { tok: a21RewIn + a21RewOut, cost: calcCost(a21RewIn, a21RewOut, P_SMALL, cacheRate21) }
+      };
+      const adlc21FeatTok = Object.values(adlc21FeatSegs).reduce((a, b) => a + b.tok, 0);
+      const adlc21FeatCost = Object.values(adlc21FeatSegs).reduce((a, b) => a + b.cost, 0);
+      // Hotfix shortcut + Direct-Move trap (no Move 37, supervisor skipped 0-tok on small diffs) + R3 warm cache
+      const a21HotIn = ctx * 0.28 * 2;
+      const a21HotOut = 1150;
+      const adlc21HotTok = a21HotIn + a21HotOut;
+      const adlc21HotCost = calcCost(a21HotIn, a21HotOut, P_SMALL, cacheRate21);
+      const adlc21AcceptRate = 0.96; // 4% revert rate
+
+      function summarize(name, badge, color, featSegs, featTok, featCost, hotTok, hotCost, acceptRate, cacheHitPct, wastePct) {
+        const monthlyTok = feat * featTok + hot * hotTok;
+        const monthlyCost = feat * featCost + hot * hotCost;
+        const totalTasks = feat + hot;
+        const acceptedTasks = totalTasks * acceptRate;
+        const cpac = monthlyCost / acceptedTasks;
+        return {
+          name, badge, color, featSegs, featTok, featCost, hotTok, hotCost,
+          monthlyTok, monthlyCost, acceptRate, cpac, cacheHitPct, wastePct
+        };
+      }
+
+      return [
+        summarize('Agentic Swarm Ban đầu', 'Naive / Uncontrolled', 'var(--error)', naiveFeatSegs, naiveFeatTok, naiveFeatCost, naiveHotTok, naiveHotCost, naiveAcceptRate, 5, 38),
+        summarize('ADLC 2.0', '9Router + Layer A', 'var(--warning)', adlc20FeatSegs, adlc20FeatTok, adlc20FeatCost, adlc20HotTok, adlc20HotCost, adlc20AcceptRate, 20, 14),
+        summarize('ADLC 2.1', 'R7 + R3 Cache + Move37', 'var(--success)', adlc21FeatSegs, adlc21FeatTok, adlc21FeatCost, adlc21HotTok, adlc21HotCost, adlc21AcceptRate, cachePct, 4)
+      ];
+    }
+
+    function fmtTok(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(1) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return String(Math.round(n));
+    }
+
+    function fmtUsd(n) {
+      if (n >= 1000) return '$' + n.toLocaleString('en-US', { maximumFractionDigits: 0 });
+      if (n >= 10) return '$' + n.toFixed(1);
+      return '$' + n.toFixed(3);
+    }
+
+    function renderKpiCards(models) {
+      const wrap = document.getElementById('kpiCards');
+      wrap.replaceChildren();
+      const baseCost = models[0].monthlyCost;
+      const baseTok = models[0].monthlyTok;
+
+      models.forEach((m, idx) => {
+        const card = document.createElement('div');
+        card.className = 'bg-[var(--card)] border rounded-xl p-4 space-y-2.5';
+        card.style.borderColor = idx === 2 ? 'var(--success)' : 'var(--border)';
+
+        const top = document.createElement('div');
+        top.className = 'flex items-center justify-between gap-2';
+        const title = document.createElement('div');
+        title.className = 'font-bold text-sm';
+        title.textContent = m.name;
+        const badge = document.createElement('span');
+        badge.className = 'px-2 py-0.5 rounded-full text-xs font-semibold border border-[var(--border)]';
+        badge.style.color = m.color;
+        badge.textContent = m.badge;
+        top.appendChild(title);
+        top.appendChild(badge);
+
+        const big = document.createElement('div');
+        big.className = 'flex items-baseline justify-between gap-2 pt-1';
+        const costEl = document.createElement('div');
+        costEl.className = 'text-2xl font-bold font-mono';
+        costEl.style.color = m.color;
+        costEl.textContent = fmtUsd(m.monthlyCost) + '/tháng';
+        const deltaEl = document.createElement('div');
+        deltaEl.className = 'text-xs font-mono font-semibold';
+        if (idx === 0) {
+          deltaEl.className += ' text-[var(--muted-foreground)]';
+          deltaEl.textContent = 'Baseline 100%';
+        } else {
+          const pct = ((baseCost - m.monthlyCost) / baseCost) * 100;
+          deltaEl.style.color = 'var(--success)';
+          deltaEl.textContent = '-' + pct.toFixed(1) + '% chi phí';
+        }
+        big.appendChild(costEl);
+        big.appendChild(deltaEl);
+
+        const stats = document.createElement('div');
+        stats.className = 'grid grid-cols-2 gap-2 pt-2 border-t border-[var(--border)] text-xs';
+        const items = [
+          ['Tổng Token/tháng', fmtTok(m.monthlyTok) + (idx > 0 ? ' (-' + (((baseTok - m.monthlyTok) / baseTok) * 100).toFixed(0) + '%)' : '')],
+          ['CPAC (Đổi được duyệt)', fmtUsd(m.cpac) + '/PR'],
+          ['Tỷ lệ Nghiệm thu', (m.acceptRate * 100).toFixed(0) + '% (Revert ' + ((1 - m.acceptRate) * 100).toFixed(0) + '%)'],
+          ['Cache Hit / Lãng phí', m.cacheHitPct + '% / ' + m.wastePct + '%']
+        ];
+        items.forEach(([k, v]) => {
+          const cell = document.createElement('div');
+          const kl = document.createElement('div');
+          kl.className = 'text-[var(--muted-foreground)]';
+          kl.textContent = k;
+          const vl = document.createElement('div');
+          vl.className = 'font-mono font-semibold mt-0.5';
+          vl.textContent = v;
+          cell.appendChild(kl);
+          cell.appendChild(vl);
+          stats.appendChild(cell);
+        });
+
+        card.appendChild(top);
+        card.appendChild(big);
+        card.appendChild(stats);
+        wrap.appendChild(card);
+      });
+    }
+
+    function renderBreakdownChart(models) {
+      const container = document.getElementById('breakdownChart');
+      container.replaceChildren();
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 680 225');
+      svg.setAttribute('class', 'w-full min-w-[520px] h-auto');
+
+      const maxVal = Math.max(...models.map((m) => (viewMode === 'cost' ? m.featCost : m.featTok)));
+      const barLeft = 175;
+      const barMaxW = 390;
+
+      models.forEach((m, idx) => {
+        const y = 24 + idx * 66;
+        const lbl = document.createElementNS(ns, 'text');
+        lbl.setAttribute('x', '6');
+        lbl.setAttribute('y', String(y + 18));
+        lbl.setAttribute('font-size', '12');
+        lbl.setAttribute('font-weight', '700');
+        lbl.setAttribute('fill', 'var(--foreground)');
+        lbl.textContent = m.name;
+        svg.appendChild(lbl);
+
+        const sub = document.createElementNS(ns, 'text');
+        sub.setAttribute('x', '6');
+        sub.setAttribute('y', String(y + 34));
+        sub.setAttribute('font-size', '12');
+        sub.setAttribute('fill', 'var(--muted-foreground)');
+        sub.textContent = m.badge;
+        svg.appendChild(sub);
+
+        // Background track
+        const track = document.createElementNS(ns, 'rect');
+        track.setAttribute('x', String(barLeft));
+        track.setAttribute('y', String(y + 4));
+        track.setAttribute('width', String(barMaxW));
+        track.setAttribute('height', '30');
+        track.setAttribute('rx', '6');
+        track.setAttribute('fill', 'var(--content)');
+        track.setAttribute('stroke', 'var(--border)');
+        svg.appendChild(track);
+
+        let curX = barLeft;
+        SEGMENTS.forEach((seg) => {
+          const val = viewMode === 'cost' ? m.featSegs[seg.key].cost : m.featSegs[seg.key].tok;
+          const w = maxVal > 0 ? Math.max(2, (val / maxVal) * barMaxW) : 0;
+          const r = document.createElementNS(ns, 'rect');
+          r.setAttribute('x', String(curX));
+          r.setAttribute('y', String(y + 4));
+          r.setAttribute('width', String(w));
+          r.setAttribute('height', '30');
+          r.setAttribute('fill', seg.color);
+          const titleEl = document.createElementNS(ns, 'title');
+          titleEl.textContent = seg.label + ': ' + (viewMode === 'cost' ? fmtUsd(val) : fmtTok(val) + ' tokens');
+          r.appendChild(titleEl);
+          svg.appendChild(r);
+          curX += w;
+        });
+
+        const totalVal = viewMode === 'cost' ? m.featCost : m.featTok;
+        const valText = document.createElementNS(ns, 'text');
+        valText.setAttribute('x', String(curX + 8));
+        valText.setAttribute('y', String(y + 23));
+        valText.setAttribute('font-size', '12');
+        valText.setAttribute('font-weight', '700');
+        valText.setAttribute('fill', 'var(--foreground)');
+        valText.textContent = viewMode === 'cost' ? fmtUsd(totalVal) : fmtTok(totalVal);
+        svg.appendChild(valText);
+      });
+
+      container.appendChild(svg);
+
+      const leg = document.getElementById('legendRow');
+      leg.replaceChildren();
+      SEGMENTS.forEach((seg) => {
+        const item = document.createElement('span');
+        item.className = 'flex items-center gap-1.5';
+        const dot = document.createElement('span');
+        dot.className = 'inline-block w-2.5 h-2.5 rounded-sm';
+        dot.style.background = seg.color;
+        const txt = document.createElement('span');
+        txt.textContent = seg.label;
+        item.appendChild(dot);
+        item.appendChild(txt);
+        leg.appendChild(item);
+      });
+    }
+
+    function renderMonthlyChart(models) {
+      const container = document.getElementById('monthlyChart');
+      container.replaceChildren();
+
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+      svg.setAttribute('viewBox', '0 0 460 190');
+      svg.setAttribute('class', 'w-full min-w-[340px] h-auto');
+
+      const maxC = Math.max(...models.map((m) => m.monthlyCost));
+      const baseY = 148;
+      const maxH = 108;
+
+      models.forEach((m, idx) => {
+        const x = 44 + idx * 140;
+        const h = maxC > 0 ? Math.max(8, (m.monthlyCost / maxC) * maxH) : 8;
+        const y = baseY - h;
+
+        const bar = document.createElementNS(ns, 'rect');
+        bar.setAttribute('x', String(x));
+        bar.setAttribute('y', String(y));
+        bar.setAttribute('width', '84');
+        bar.setAttribute('height', String(h));
+        bar.setAttribute('rx', '6');
+        bar.setAttribute('fill', m.color);
+        svg.appendChild(bar);
+
+        const topTxt = document.createElementNS(ns, 'text');
+        topTxt.setAttribute('x', String(x + 42));
+        topTxt.setAttribute('y', String(y - 8));
+        topTxt.setAttribute('text-anchor', 'middle');
+        topTxt.setAttribute('font-size', '12');
+        topTxt.setAttribute('font-weight', '700');
+        topTxt.setAttribute('fill', 'var(--foreground)');
+        topTxt.textContent = fmtUsd(m.monthlyCost);
+        svg.appendChild(topTxt);
+
+        const botTxt = document.createElementNS(ns, 'text');
+        botTxt.setAttribute('x', String(x + 42));
+        botTxt.setAttribute('y', String(baseY + 18));
+        botTxt.setAttribute('text-anchor', 'middle');
+        botTxt.setAttribute('font-size', '12');
+        botTxt.setAttribute('fill', 'var(--muted-foreground)');
+        botTxt.textContent = idx === 0 ? 'Naive Swarm' : idx === 1 ? 'ADLC 2.0' : 'ADLC 2.1';
+        svg.appendChild(botTxt);
+
+        const cpacTxt = document.createElementNS(ns, 'text');
+        cpacTxt.setAttribute('x', String(x + 42));
+        cpacTxt.setAttribute('y', String(baseY + 34));
+        cpacTxt.setAttribute('text-anchor', 'middle');
+        cpacTxt.setAttribute('font-size', '12');
+        cpacTxt.setAttribute('fill', 'var(--primary)');
+        cpacTxt.textContent = 'CPAC ' + fmtUsd(m.cpac);
+        svg.appendChild(cpacTxt);
+      });
+
+      container.appendChild(svg);
+
+      const saved20vsNaive = models[0].monthlyCost - models[1].monthlyCost;
+      const saved21vsNaive = models[0].monthlyCost - models[2].monthlyCost;
+      const saved21vs20Pct = ((models[1].monthlyCost - models[2].monthlyCost) / models[1].monthlyCost) * 100;
+
+      const box = document.getElementById('savingsCallout');
+      box.replaceChildren();
+      const rows = [
+        '• Tiết kiệm ADLC 2.1 vs Naive Swarm: ' + fmtUsd(saved21vsNaive) + '/tháng (' + ((saved21vsNaive / models[0].monthlyCost) * 100).toFixed(1) + '%) — tương đương ' + fmtUsd(saved21vsNaive * 12) + '/năm.',
+        '• Tiết kiệm thêm ADLC 2.1 vs ADLC 2.0: -' + saved21vs20Pct.toFixed(1) + '% chi phí thực (nhờ R3 Prompt Cache + R7 Scoped RAG + cắt Rework từ 12% xuống 4%), trong khi vẫn bổ sung Move 37 ở Tier 2.',
+        '• Đòn bẩy lớn nhất từ Naive → 2.0 là MaaS Routing + Hotfix Shortcut (' + fmtUsd(saved20vsNaive) + '/tháng); từ 2.0 → 2.1 là Cache Discipline + Chống AI Slop/Rework.'
+      ];
+      rows.forEach((txt) => {
+        const d = document.createElement('div');
+        d.textContent = txt;
+        box.appendChild(d);
+      });
+    }
+
+    function renderTable(models) {
+      const tbl = document.getElementById('compareTable');
+      tbl.replaceChildren();
+
+      const headers = ['Chỉ số / Cơ chế Quản trị', 'Naive Swarm (Ban đầu)', 'ADLC 2.0 (Layer A + 9Router)', 'ADLC 2.1 (Nâng cấp R7/R3/Move37)'];
+      const thead = document.createElement('thead');
+      const hr = document.createElement('tr');
+      headers.forEach((h) => {
+        const th = document.createElement('th');
+        th.className = 'p-2.5 border-b border-[var(--border)] text-[var(--muted-foreground)] font-semibold';
+        th.textContent = h;
+        hr.appendChild(th);
+      });
+      thead.appendChild(hr);
+      tbl.appendChild(thead);
+
+      const rows = [
+        ['Token / 1 Feature lớn', fmtTok(models[0].featTok), fmtTok(models[1].featTok), fmtTok(models[2].featTok)],
+        ['Chi phí / 1 Feature lớn', fmtUsd(models[0].featCost), fmtUsd(models[1].featCost), fmtUsd(models[2].featCost)],
+        ['Chi phí / 1 Hotfix nhỏ', fmtUsd(models[0].hotCost) + ' (không cắt mạch)', fmtUsd(models[1].hotCost) + ' (shortcut)', fmtUsd(models[2].hotCost) + ' (shortcut + cache)'],
+        ['CPAC (Chi phí / PR được duyệt)', fmtUsd(models[0].cpac), fmtUsd(models[1].cpac), fmtUsd(models[2].cpac)],
+        ['Độ chính xác RAG liên dự án', 'Thấp (~45% — nhồi toàn bộ)', '66.7% (rò GOTCHA-04)', '100.0% (R7 domain + sim ≥ 0.25)'],
+        ['Kỷ luật Prompt Cache (R3)', '0–5% (mutate prompt liên tục)', '~20% (chưa có prefix guard)', models[2].cacheHitPct + '% (SHA-256 Prefix Guard)'],
+        ['Kiểm soát Vòng lặp & Trần lỗi', 'Dễ lặp vô hạn đốt ngân sách', 'Circuit Breaker 3 retry (1 chiều)', 'Circuit Breaker → IMPOSSIBLE.md + Promote'],
+        ['Chống rủi ro Bảo mật & PII', 'Dựa vào System Prompt (~40%)', 'Sandbox :ro + Output Redaction', 'Input+Output PII + is_relative_to + 0 XSS']
+      ];
+
+      const tbody = document.createElement('tbody');
+      rows.forEach((r) => {
+        const tr = document.createElement('tr');
+        tr.className = 'border-b border-[var(--border)]';
+        r.forEach((cell, idx) => {
+          const td = document.createElement('td');
+          td.className = 'p-2.5 ' + (idx === 0 ? 'font-semibold' : 'font-mono');
+          if (idx === 3) td.style.color = 'var(--success)';
+          td.textContent = cell;
+          tr.appendChild(td);
+        });
+        tbody.appendChild(tr);
+      });
+      tbl.appendChild(tbody);
+    }
+
+    function updateAll() {
+      const feat = parseInt(document.getElementById('inFeat').value, 10);
+      const hot = parseInt(document.getElementById('inHot').value, 10);
+      const turns = parseInt(document.getElementById('inTurns').value, 10);
+      const ctxK = parseInt(document.getElementById('inCtx').value, 10);
+      const cachePct = parseInt(document.getElementById('inCache').value, 10);
+
+      document.getElementById('vFeat').textContent = String(feat);
+      document.getElementById('vHot').textContent = String(hot);
+      document.getElementById('vTurns').textContent = String(turns);
+      document.getElementById('vCtx').textContent = ctxK + 'K';
+      document.getElementById('vCache').textContent = cachePct + '%';
+
+      const models = computeModels(feat, hot, turns, ctxK, cachePct);
+      renderKpiCards(models);
+      renderBreakdownChart(models);
+      renderMonthlyChart(models);
+      renderTable(models);
+    }
+
+    ['inFeat', 'inHot', 'inTurns', 'inCtx', 'inCache'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updateAll);
+    });
+
+    document.getElementById('modeCost').onclick = () => {
+      viewMode = 'cost';
+      document.getElementById('modeCost').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer';
+      document.getElementById('modeTokens').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] cursor-pointer';
+      updateAll();
+    };
+    document.getElementById('modeTokens').onclick = () => {
+      viewMode = 'tokens';
+      document.getElementById('modeTokens').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer';
+      document.getElementById('modeCost').className = 'px-2.5 py-1 rounded text-xs font-semibold bg-[var(--content)] text-[var(--foreground)] border border-[var(--border)] cursor-pointer';
+      updateAll();
+    };
+
+    document.querySelectorAll('.preset-btn').forEach((btn) => {
+      btn.onclick = () => {
+        const key = btn.getAttribute('data-preset');
+        const p = PRESETS[key];
+        document.getElementById('inFeat').value = p.feat;
+        document.getElementById('inHot').value = p.hot;
+        document.getElementById('inTurns').value = p.turns;
+        document.getElementById('inCtx').value = p.ctx;
+        document.getElementById('inCache').value = p.cache;
+        document.querySelectorAll('.preset-btn').forEach((b) => {
+          const active = b === btn;
+          b.className = 'preset-btn px-2.5 py-1 rounded-lg text-xs font-semibold border border-[var(--border)] cursor-pointer ' +
+            (active ? 'bg-[var(--primary)] text-[var(--primary-foreground)]' : 'bg-[var(--content)] text-[var(--foreground)]');
+        });
+        updateAll();
+      };
+    });
+
+    updateAll();
+  </script>
+  <script>
+    (function () {
+      const btn = document.getElementById('adlcThemeToggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        const root = document.documentElement;
+        const dark = root.getAttribute('data-theme') === 'dark' ||
+          (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        root.setAttribute('data-theme', dark ? 'light' : 'dark');
+      });
+    })();
+  </script>
+</body>
+</html>

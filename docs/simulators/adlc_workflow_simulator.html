@@ -1,0 +1,1086 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ADLC 2.1 — Workflow Simulator &amp; Deep-Inside Thinking X-Ray (v2)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style id="adlc-standalone-theme">
+    :root {
+      --background: #f8fafc;
+      --foreground: #0f172a;
+      --card: #ffffff;
+      --content: #f1f5f9;
+      --border: #cbd5e1;
+      --primary: #2563eb;
+      --primary-foreground: #ffffff;
+      --secondary: #e2e8f0;
+      --secondary-foreground: #0f172a;
+      --muted-foreground: #475569;
+      --code-foreground: #1e293b;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      --chart-1: #2563eb;
+      --chart-2: #0d9488;
+      --chart-3: #d97706;
+      --chart-4: #7c3aed;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --background: #0b1120;
+        --foreground: #e2e8f0;
+        --card: #111827;
+        --content: #1e293b;
+        --border: #334155;
+        --primary: #3b82f6;
+        --primary-foreground: #ffffff;
+        --secondary: #1e293b;
+        --secondary-foreground: #e2e8f0;
+        --muted-foreground: #94a3b8;
+        --code-foreground: #cbd5e1;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #ef4444;
+        --chart-1: #60a5fa;
+        --chart-2: #2dd4bf;
+        --chart-3: #fbbf24;
+        --chart-4: #a78bfa;
+      }
+    }
+    html[data-theme="dark"] {
+      --background: #0b1120;
+      --foreground: #e2e8f0;
+      --card: #111827;
+      --content: #1e293b;
+      --border: #334155;
+      --primary: #3b82f6;
+      --primary-foreground: #ffffff;
+      --secondary: #1e293b;
+      --secondary-foreground: #e2e8f0;
+      --muted-foreground: #94a3b8;
+      --code-foreground: #cbd5e1;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --error: #ef4444;
+      --chart-1: #60a5fa;
+      --chart-2: #2dd4bf;
+      --chart-3: #fbbf24;
+      --chart-4: #a78bfa;
+    }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+  </style>
+  <style>
+    .node-box { cursor: pointer; transition: opacity 0.2s ease; }
+    .node-box:hover rect.main-rect { stroke-width: 2.5; }
+    .node-dim { opacity: 0.28; }
+    .node-active rect.main-rect { stroke-width: 3; }
+    .pulse-ring { animation: pulseStroke 1.6s ease-in-out infinite; }
+    @keyframes pulseStroke {
+      0%, 100% { stroke-opacity: 0.95; }
+      50% { stroke-opacity: 0.3; }
+    }
+    .flow-dash {
+      stroke-dasharray: 6 5;
+      animation: dashFlow 1.2s linear infinite;
+    }
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -22; }
+    }
+    .tab-active {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-0">
+  <nav class="bg-[var(--card)] border-b border-[var(--border)] px-4 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
+    <div class="flex flex-wrap items-center gap-3">
+      <a href="./index.html" class="font-semibold text-[var(--primary)] hover:underline">← ADLC Simulators Hub</a>
+      <span class="text-[var(--muted-foreground)]">|</span>
+      <a href="./adlc_workflow_simulator.html" class="hover:underline text-[var(--foreground)]">Workflow X-Ray Simulator</a>
+      <a href="./adlc_token_consumption_simulator.html" class="hover:underline text-[var(--foreground)]">Token &amp; FinOps Simulator</a>
+    </div>
+    <button type="button" id="adlcThemeToggle" class="px-2.5 py-1 rounded-md border border-[var(--border)] bg-[var(--content)] text-[var(--foreground)] font-medium cursor-pointer">🌓 Theme</button>
+  </nav>
+  <div class="max-w-7xl mx-auto p-4 sm:p-6 space-y-5 min-w-0">
+
+    <!-- Header -->
+    <header class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 flex flex-col gap-4">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="space-y-1 min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">ADLC 2.1 Simulator v2</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--muted-foreground)]">Layer A Control Plane + Layer B Hybrid Swarm</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs border border-[var(--border)] text-[var(--success)]">24/24 Verified • 0 Ruff Errors</span>
+          </div>
+          <h1 class="text-lg sm:text-xl font-bold tracking-tight">Workflow Mô phỏng Hệ thống &amp; X-Ray Quy trình Tư duy ADLC 2.1</h1>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)]">
+            Chọn kịch bản, bấm từng bước hoặc click thẳng vào bất kỳ khối nào trên sơ đồ để soi sâu vào luồng suy luận (Deterministic 0-token vs LLM Reasoning), dữ liệu JSON/SQL thật và các điểm có thể góp ý cho ADLC 2.2.
+          </p>
+        </div>
+      </div>
+
+      <!-- Scenario Selector + Stepper Controls -->
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-3 border-t border-[var(--border)]">
+        <div class="flex items-center gap-2 overflow-x-auto whitespace-nowrap pb-1 lg:pb-0" id="scenarioTabs"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPrev" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">◀ Bước trước</button>
+          <button id="btnPlay" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90 cursor-pointer">▶ Tự chạy</button>
+          <button id="btnNext" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] hover:opacity-90 cursor-pointer">Bước tiếp ▶</button>
+          <button id="btnReset" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--content)] text-[var(--muted-foreground)] border border-[var(--border)] hover:text-[var(--foreground)] cursor-pointer">↺ Reset</button>
+          <span id="stepCounter" class="text-xs font-mono px-2.5 py-1 rounded-md bg-[var(--content)] border border-[var(--border)] text-[var(--foreground)]">Bước 1 / 6</span>
+        </div>
+      </div>
+
+      <!-- Step Progress Strip -->
+      <div id="stepStrip" class="grid gap-2" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));"></div>
+    </header>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+
+      <!-- Left: Interactive Architecture & Workflow SVG -->
+      <section class="xl:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3 min-w-0">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-bold">Sơ đồ Luồng Thực thi 3 Tầng (Click vào khối để soi X-Ray)</h2>
+            <p id="scenarioSubtitle" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3 text-xs text-[var(--muted-foreground)]">
+            <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:var(--primary)"></span>Đang chạy</span>
+            <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:var(--success)"></span>0-Token Code Gate</span>
+            <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:var(--warning)"></span>LLM 9Router</span>
+            <span class="flex items-center gap-1.5"><span class="inline-block w-2.5 h-2.5 rounded-full" style="background:var(--error)"></span>HITL / Ceiling</span>
+          </div>
+        </div>
+
+        <div class="w-full overflow-x-auto rounded-lg border border-[var(--border)] bg-[var(--content)] p-2">
+          <svg id="workflowSvg" viewBox="0 0 880 612" class="w-full min-w-[700px] h-auto select-none">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted-foreground)" />
+              </marker>
+              <marker id="arrowActive" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+              </marker>
+            </defs>
+
+            <!-- Layer Bands -->
+            <rect x="12" y="10" width="856" height="92" rx="10" fill="var(--card)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="26" y="30" font-size="12" font-weight="700" fill="var(--muted-foreground)">TẦNG B — HUMAN CPO &amp; PLUGGABLE SWARM RUNTIME (Wave 1 → Wave 2 Song song → Wave 3 :ro)</text>
+
+            <rect x="12" y="116" width="856" height="352" rx="10" fill="var(--card)" stroke="var(--border)" />
+            <text x="26" y="137" font-size="12" font-weight="700" fill="var(--primary)">TẦNG A — ADLC 2.1 CONTROL, DECISION &amp; SANDBOX PLANE (FastAPI 127.0.0.1:18080)</text>
+
+            <rect x="12" y="482" width="856" height="118" rx="10" fill="var(--card)" stroke="var(--border)" stroke-dasharray="4 4" />
+            <text x="26" y="502" font-size="12" font-weight="700" fill="var(--muted-foreground)">TẦNG BỘ NHỚ ĐA TẦNG &amp; HẠ TẦNG CÔ LẬP (Zero-Conflict 127.0.0.1 • ~335 MiB RAM)</text>
+
+            <!-- Edges -->
+            <g id="svgEdges" fill="none" stroke="var(--muted-foreground)" stroke-width="1.8">
+              <path data-edge="cpo-p0" d="M 145 92 L 145 150" marker-end="url(#arrow)" />
+              <path data-edge="p0-p1" d="M 275 194 L 312 194" marker-end="url(#arrow)" />
+              <path data-edge="p1-p2" d="M 565 194 L 602 194" marker-end="url(#arrow)" />
+              <path data-edge="p1-p3" d="M 438 238 L 438 272 L 175 272 L 175 300" marker-end="url(#arrow)" />
+              <path data-edge="p2-p3" d="M 730 238 L 730 272 L 175 272 L 175 300" marker-end="url(#arrow)" />
+              <path data-edge="p3-p4" d="M 318 352 L 352 352" marker-end="url(#arrow)" />
+              <path data-edge="p4-p5" d="M 588 352 L 620 352" marker-end="url(#arrow)" />
+              <path data-edge="p5-p1" d="M 738 404 L 738 446 L 438 446 L 438 478" marker-end="url(#arrow)" />
+              <path data-edge="a-redis" d="M 145 404 L 145 514" stroke-dasharray="3 3" />
+              <path data-edge="a-chroma" d="M 365 404 L 365 514" stroke-dasharray="3 3" />
+              <path data-edge="a-pg" d="M 575 404 L 575 514" stroke-dasharray="3 3" />
+              <path data-edge="a-docker" d="M 760 404 L 760 514" stroke-dasharray="3 3" />
+              <path data-edge="swarm-p3" d="M 545 92 L 545 114" stroke-dasharray="3 3" />
+            </g>
+
+            <!-- Layer B Nodes -->
+            <g class="node-box" data-node="p0">
+              <rect class="main-rect" x="28" y="42" width="234" height="50" rx="8" fill="var(--content)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="42" y="63" font-size="12" font-weight="700" fill="var(--foreground)">Human CPO CLI</text>
+              <text x="42" y="81" font-size="12" fill="var(--muted-foreground)">/adlc-init • /adlc-dev • /adlc-fix</text>
+            </g>
+            <g class="node-box" data-node="p3">
+              <rect class="main-rect" x="288" y="42" width="564" height="50" rx="8" fill="var(--content)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="304" y="63" font-size="12" font-weight="700" fill="var(--foreground)">Hybrid Swarm Workers (Disjoint Ownership)</text>
+              <text x="304" y="81" font-size="12" fill="var(--muted-foreground)">W1 @arch (docs/) → W2a @backend + W2b @frontend → W3 @secops (:ro)</text>
+            </g>
+
+            <!-- Layer A Phase Nodes (Row 1: P0, P1, P2) -->
+            <g class="node-box" data-node="p0">
+              <rect class="main-rect" x="28" y="152" width="246" height="86" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="46" cy="172" r="6" fill="var(--warning)" />
+              <text x="60" y="176" font-size="12" font-weight="700" fill="var(--foreground)">P0: Market + ÷30 Triage</text>
+              <text x="40" y="198" font-size="12" fill="var(--muted-foreground)">Benchmark đối thủ &amp; MVP</text>
+              <text x="40" y="216" font-size="12" fill="var(--muted-foreground)">Tách Real / Inherited / Verify</text>
+              <text x="40" y="232" font-size="12" fill="var(--primary)">9Router: planner</text>
+            </g>
+
+            <g class="node-box" data-node="p1">
+              <rect class="main-rect" x="314" y="152" width="250" height="86" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="332" cy="172" r="6" fill="var(--success)" />
+              <text x="346" y="176" font-size="12" font-weight="700" fill="var(--foreground)">P1: R7 RAG + Dynamic DAG</text>
+              <text x="326" y="198" font-size="12" fill="var(--muted-foreground)">Lọc domain + sim ≥ 0.25 (R7)</text>
+              <text x="326" y="216" font-size="12" fill="var(--muted-foreground)">Chặn trùng đường dẫn cha–con</text>
+              <text x="326" y="232" font-size="12" fill="var(--success)">Step 0 Harness • 0-token gate</text>
+            </g>
+
+            <g class="node-box" data-node="p2">
+              <rect class="main-rect" x="604" y="152" width="248" height="86" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="622" cy="172" r="6" fill="var(--warning)" />
+              <text x="636" y="176" font-size="12" font-weight="700" fill="var(--foreground)">P2: TeamDecisionEngine</text>
+              <text x="616" y="198" font-size="12" fill="var(--muted-foreground)">Policy 0-tok → AAD + Move 37</text>
+              <text x="616" y="216" font-size="12" fill="var(--muted-foreground)">MCDA + Round-2 Guard</text>
+              <text x="616" y="232" font-size="12" fill="var(--primary)">XAI + Assumption Ledger</text>
+            </g>
+
+            <!-- Layer A Phase Nodes (Row 2: P3, P4, P5) -->
+            <g class="node-box" data-node="p3">
+              <rect class="main-rect" x="28" y="302" width="288" height="102" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="46" cy="322" r="6" fill="var(--warning)" />
+              <text x="60" y="326" font-size="12" font-weight="700" fill="var(--foreground)">P3: 9Router + DevPod + Supervisor</text>
+              <text x="40" y="348" font-size="12" fill="var(--muted-foreground)">• Input &amp; Output PII Redaction</text>
+              <text x="40" y="366" font-size="12" fill="var(--muted-foreground)">• R3 Cache Prefix Guard + R2 check</text>
+              <text x="40" y="384" font-size="12" fill="var(--muted-foreground)">• Gated Supervisor (0-tok read-only)</text>
+              <text x="40" y="398" font-size="12" fill="var(--primary)">Tiết kiệm ≥ 65% bằng code_small</text>
+            </g>
+
+            <g class="node-box" data-node="p4">
+              <rect class="main-rect" x="354" y="302" width="232" height="102" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="372" cy="322" r="6" fill="var(--success)" />
+              <text x="386" y="326" font-size="12" font-weight="700" fill="var(--foreground)">P4: Hardened Sandbox</text>
+              <text x="366" y="348" font-size="12" fill="var(--muted-foreground)">• Zero-Egress + cap-drop ALL</text>
+              <text x="366" y="366" font-size="12" fill="var(--muted-foreground)">• TDD Loop (:rw) &amp; RedTeam (:ro)</text>
+              <text x="366" y="384" font-size="12" fill="var(--muted-foreground)">• is_relative_to() Path Guard</text>
+              <text x="366" y="398" font-size="12" fill="var(--error)">Circuit Breaker (max 3 retries)</text>
+            </g>
+
+            <g class="node-box" data-node="p5">
+              <rect class="main-rect" x="622" y="302" width="230" height="102" rx="10" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <circle cx="640" cy="322" r="6" fill="var(--error)" />
+              <text x="654" y="326" font-size="12" font-weight="700" fill="var(--foreground)">P5: PDCA &amp; IMPOSSIBLE.md</text>
+              <text x="634" y="348" font-size="12" fill="var(--muted-foreground)">• Commit Scoped Gotcha (R7)</text>
+              <text x="634" y="366" font-size="12" fill="var(--muted-foreground)">• Log ceiling_registry (OPEN)</text>
+              <text x="634" y="384" font-size="12" fill="var(--muted-foreground)">• Solve → /autonomy/promote</text>
+              <text x="634" y="398" font-size="12" fill="var(--success)">Run 2 tốt hơn Run 1</text>
+            </g>
+
+            <!-- Data Plane Nodes -->
+            <g class="node-box" data-node="p3">
+              <rect class="main-rect" x="28" y="516" width="198" height="70" rx="8" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="40" y="538" font-size="12" font-weight="700" fill="var(--foreground)">Redis Streams</text>
+              <text x="40" y="556" font-size="12" fill="var(--muted-foreground)">Shared Board (AOF)</text>
+              <text x="40" y="574" font-size="12" fill="var(--muted-foreground)">noeviction • 3.2 MiB</text>
+            </g>
+            <g class="node-box" data-node="p1">
+              <rect class="main-rect" x="240" y="516" width="198" height="70" rx="8" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="252" y="538" font-size="12" font-weight="700" fill="var(--foreground)">ChromaDB 0.5.23</text>
+              <text x="252" y="556" font-size="12" fill="var(--muted-foreground)">R7 Scoped Gotchas</text>
+              <text x="252" y="574" font-size="12" fill="var(--muted-foreground)">Audit + min_sim • 89 MiB</text>
+            </g>
+            <g class="node-box" data-node="p2">
+              <rect class="main-rect" x="452" y="516" width="214" height="70" rx="8" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="464" y="538" font-size="12" font-weight="700" fill="var(--foreground)">PostgreSQL 16 (9 bảng)</text>
+              <text x="464" y="556" font-size="12" fill="var(--muted-foreground)">XAI • AST • PDCA • OTel</text>
+              <text x="464" y="574" font-size="12" fill="var(--muted-foreground)">Autonomy • Ceilings • 26 MiB</text>
+            </g>
+            <g class="node-box" data-node="p4">
+              <rect class="main-rect" x="680" y="516" width="172" height="70" rx="8" fill="var(--background)" stroke="var(--border)" stroke-width="1.5" />
+              <text x="692" y="538" font-size="12" font-weight="700" fill="var(--foreground)">Docker Proxy</text>
+              <text x="692" y="556" font-size="12" fill="var(--muted-foreground)">Least-Privilege API</text>
+              <text x="692" y="574" font-size="12" fill="var(--muted-foreground)">0 Orphans • 17.6 MiB</text>
+            </g>
+          </svg>
+        </div>
+
+        <!-- 3 Core Principles -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+            <div class="font-bold text-[var(--success)]">Nguyên lý 1: Code ép luật cứng</div>
+            <div class="text-[var(--muted-foreground)] mt-1">PII NĐ 13/2023, Budget Cap, AST Blast Radius, Path Traversal &amp; Ownership Collision đều chạy bằng Python 0-token, không giao cho prompt tự nhớ.</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+            <div class="font-bold text-[var(--warning)]">Nguyên lý 2: Đa họ Model chống bầy đàn</div>
+            <div class="text-[var(--muted-foreground)] mt-1">AAD viết đề xuất độc lập song song trên 3 họ model khác nhau qua 9Router + thêm nhánh Move 37 ở Tier 2 để thoát khỏi câu trả lời mặc định.</div>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)]">
+            <div class="font-bold text-[var(--primary)]">Nguyên lý 3: Thất bại phải thành tài sản</div>
+            <div class="text-[var(--muted-foreground)] mt-1">Lỗi đã vá thành Scoped Gotcha (ChromaDB); lỗi chạm trần thành Ceiling OPEN (IMPOSSIBLE.md) để tự chạy lại khi nâng model.</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Deep-Inside X-Ray Inspector -->
+      <section class="xl:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4 min-w-0">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span id="detailBadge" class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)]">PHA 0</span>
+            <span id="detailCompute" class="text-xs font-mono text-[var(--muted-foreground)]"></span>
+          </div>
+          <h2 id="detailTitle" class="text-base font-bold"></h2>
+          <p id="detailGoal" class="text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- 4 Inspector Tabs -->
+        <div class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap pb-1 border-b border-[var(--border)]" id="detailTabs">
+          <button type="button" data-tab="thinking" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] cursor-pointer">🧠 Tư duy sâu</button>
+          <button type="button" data-tab="playground" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] cursor-pointer">⚖️ Thử MCDA/Gate</button>
+          <button type="button" data-tab="payload" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] cursor-pointer">📦 Dữ liệu thật</button>
+          <button type="button" data-tab="critique" class="tab-btn px-3 py-1.5 rounded-lg text-xs font-semibold border border-[var(--border)] cursor-pointer">🔍 Điểm cần cải tiến</button>
+        </div>
+
+        <!-- Tab 1: Thinking -->
+        <div id="tabThinking" class="space-y-3 text-xs"></div>
+
+        <!-- Tab 2: Interactive MCDA & Policy Gate Playground -->
+        <div id="tabPlayground" class="hidden space-y-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+            <div class="font-bold">Mô phỏng trực tiếp Stage 1 (Policy Gate) + Stage 3 (MCDA &amp; Round-2 Guard)</div>
+            <div class="text-[var(--muted-foreground)]">Kéo thanh trượt để xem chính xác cách <code>decision_engine.py</code> phân tầng <code>Tier 1 / 2 / 3</code>, bật/tắt <code>Move 37</code> và quyết định chốt hay đẩy lên người duyệt.</div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="font-semibold">Thông số Phương án A (Đề xuất chính)</div>
+              <label class="block">SLA (w=0.30): <span id="valSla" class="font-mono font-bold">9.4</span>
+                <input id="inSla" type="range" min="0" max="10" step="0.1" value="9.4" class="w-full accent-[var(--primary)]" />
+              </label>
+              <label class="block">Cost (w=0.15, 0=rẻ nhất): <span id="valCost" class="font-mono font-bold">0.5</span>
+                <input id="inCost" type="range" min="0" max="10" step="0.1" value="0.5" class="w-full accent-[var(--primary)]" />
+              </label>
+              <label class="block">Security Risk (w=0.40, ≥8=Veto): <span id="valRisk" class="font-mono font-bold">0.8</span>
+                <input id="inRisk" type="range" min="0" max="10" step="0.1" value="0.8" class="w-full accent-[var(--error)]" />
+              </label>
+              <label class="block">Reversibility (w=0.15): <span id="valRev" class="font-mono font-bold">9.5</span>
+                <input id="inRev" type="range" min="0" max="10" step="0.1" value="9.5" class="w-full accent-[var(--success)]" />
+              </label>
+            </div>
+
+            <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-2">
+              <div class="font-semibold">Bối cảnh Policy &amp; Đối thủ B</div>
+              <label class="block">Điểm MCDA Đối thủ B: <span id="valOpp" class="font-mono font-bold">8.55</span>
+                <input id="inOpp" type="range" min="0" max="10" step="0.05" value="8.55" class="w-full accent-[var(--primary)]" />
+              </label>
+              <label class="block">AST Blast Radius (nodes): <span id="valBlast" class="font-mono font-bold">5</span>
+                <input id="inBlast" type="range" min="1" max="20" step="1" value="5" class="w-full accent-[var(--warning)]" />
+              </label>
+              <label class="block">Vòng tranh biện (rounds_used):
+                <select id="inRound" class="mt-1 w-full rounded bg-[var(--card)] border border-[var(--border)] p-1.5 text-xs text-[var(--foreground)]">
+                  <option value="1">Vòng 1 / 2</option>
+                  <option value="2">Vòng 2 / 2 (Max)</option>
+                </select>
+              </label>
+              <label class="flex items-center gap-2 pt-1 cursor-pointer">
+                <input id="inPii" type="checkbox" class="accent-[var(--error)]" />
+                <span>Lộ PII không mã hóa (NĐ 13/2023)</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="inHotfix" type="checkbox" class="accent-[var(--success)]" />
+                <span>Loại tác vụ: hotfix_isolated</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2">
+            <button type="button" id="presetM37" class="px-2.5 py-1 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">Mẫu: Move 37 thắng (9.35)</button>
+            <button type="button" id="presetTie" class="px-2.5 py-1 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">Mẫu: Sát nút Vòng 1</button>
+            <button type="button" id="presetVeto" class="px-2.5 py-1 rounded bg-[var(--secondary)] text-[var(--secondary-foreground)] border border-[var(--border)] cursor-pointer">Mẫu: Hard Veto PII</button>
+          </div>
+
+          <div id="mcdaResultBox" class="p-3.5 rounded-lg border border-[var(--border)] bg-[var(--content)] space-y-1.5 font-mono text-xs"></div>
+        </div>
+
+        <!-- Tab 3: Payload -->
+        <div id="tabPayload" class="hidden space-y-2 text-xs"></div>
+
+        <!-- Tab 4: Critiques -->
+        <div id="tabCritique" class="hidden space-y-2.5 text-xs"></div>
+      </section>
+    </div>
+
+    <!-- Bottom Architecture Roadmap: Critique & Vote for ADLC 2.2 / 3.0 -->
+    <section class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 sm:p-5 space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-sm font-bold">Bản đồ 5 Điểm Mở Để Bạn Góp Ý Nâng Cấp Lên ADLC 2.2 / 3.0</h2>
+        <span class="text-xs text-[var(--muted-foreground)]">Những giới hạn thực sự còn tồn tại trong mã nguồn hiện tại</span>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">1. Dense Embeddings</div>
+          <p class="text-[var(--muted-foreground)]"><code>BilingualHashEmbedder</code> (256-dim) nhanh &amp; 0-download nhưng là bag-of-ngrams; gặp từ đồng nghĩa sâu sẽ thua embedding ngữ nghĩa thật (ONNX/API).</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">2. Auto Round-2 Loop</div>
+          <p class="text-[var(--muted-foreground)]"><code>decision_engine.py</code> đã trả <code>PENDING_ROUND_2</code> nhưng Layer B Orchestrator cần vòng lặp tự động gọi phản biện mục tiêu vào đúng tiêu chí lệch điểm.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">3. Multi-Lang AST</div>
+          <p class="text-[var(--muted-foreground)]"><code>index_python_sources</code> dùng stdlib <code>ast</code> nên mới quét được Python; dự án full-stack (TS/JS/Go) như HSK Frontend chưa có Blast Radius graph.</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">4. /adlc-harden &amp; /adlc-explain</div>
+          <p class="text-[var(--muted-foreground)]">Chưa đóng gói lệnh CLI cho <code>be-delusional</code> (tự biến lịch sử bug thành property tests) và <code>explain-this</code> (tóm tắt kiến trúc + quiz cho dev review PR lớn).</p>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1">
+          <div class="font-bold text-[var(--warning)]">5. Real OTel + Staging</div>
+          <p class="text-[var(--muted-foreground)]">Đã có bảng <code>agent_traces</code> &amp; <code>/metrics</code> Prometheus, nhưng chưa đẩy OTLP live và chưa ép check Ceiling SOLVED bắt buộc trong <code>/autonomy/promote</code>.</p>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    const SCENARIOS = {
+      hsk: {
+        id: 'hsk',
+        label: '1. HSK 1–6 WebApp (Full Swarm + Move 37)',
+        subtitle: 'Kịch bản đầy đủ 6 pha: R7 chặn rò GOTCHA-04 → Nested DAG HSK → Move 37 thắng 9.35 → Wave 2 song song + Supervisor → Red-Team :ro PASS.',
+        activeNodes: ['p0', 'p1', 'p2', 'p3', 'p4', 'p5'],
+        activeEdges: ['cpo-p0', 'p0-p1', 'p1-p2', 'p2-p3', 'p3-p4', 'p4-p5', 'p5-p1', 'a-redis', 'a-chroma', 'a-pg', 'a-docker', 'swarm-p3'],
+        steps: [
+          {
+            node: 'p0',
+            badge: 'PHA 0 • KHỞI TẠO & PHÂN LOẠI',
+            title: 'Market Discovery + ÷30 Constraint Triage',
+            compute: 'LLM: 9Router planner + Policy 0-token',
+            goal: 'Hiểu thị trường HSK 1–6 (Duolingo, HelloChinese, SuperChinese), chốt 4 module MVP và tách rào cản Real / Inherited / Verification trước khi viết 1 dòng code nào.',
+            thinking: [
+              { kind: 'llm', label: 'Câu hỏi nội tại của Market Agent', text: '“Người học HSK bị gãy ở đâu? Không trộn chuẩn HSK 6 cấp với 9 bậc. MVP phải gọn trong 4 module: Lộ trình HSK 1–6, SRS SM-2, Pinyin/4 thanh điệu, Quiz + quyền riêng tư NĐ 13/2023.”' },
+              { kind: 'code', label: '÷30 Constraint Triage (từ be-superintelligent)', text: 'Tách 3 nhóm: (1) Real = NĐ 13/2023 PII + Zero-egress; (2) Inherited cắt bỏ = chờ tuần tự giữa Backend & Frontend; (3) Verification xây Step 0 = OpenAPI contract + pytest + ruff + :ro XSS.' },
+              { kind: 'why', label: 'Tại sao bước này ngăn "AI Slop"?', text: 'Ép agent viết tiêu chí "good spec" (đo được) và lưu artifact .adlc/00_HSK_COMPETITOR_BENCHMARK.md trong sandbox trước khi sinh DAG.' }
+            ],
+            payload: {
+              event_type: 'goal.submitted -> artifact.created',
+              artifact: '.adlc/00_HSK_COMPETITOR_BENCHMARK.md',
+              constraint_triage: {
+                real_constraints: ['PII & NĐ 13/2023/NĐ-CP compliance', 'Zero-egress sandbox isolation'],
+                inherited_bypassed: ['Sequential Backend->Frontend handoff'],
+                verification_constraints: ['Disjoint file ownership verified before Wave 2', 'Acceptance + Red-Team :ro green']
+              }
+            },
+            critiques: [
+              'Hiện MarketResearchAgent chưa có web-search sandbox allowlist riêng trên Layer A, nên benchmark đối thủ mới dựa trên tri thức nội tại của model.',
+              'Gợi ý cải tiến: Thêm Pre-Init Gate cho CPO duyệt nhanh ÷30 Triage + Kill Date trước khi bật Swarm tốn token.'
+            ]
+          },
+          {
+            node: 'p1',
+            badge: 'PHA 1 • BỘ NHỚ R7 & DYNAMIC DAG',
+            title: 'R7 Scoped Gotchas RAG + Nested Ownership Check',
+            compute: '100% Deterministic Python (0 token)',
+            goal: 'Truy xuất bài học quá khứ đúng miền HSK (không nhiễm nhiễu từ ATS) và kiểm tra đồ thị công việc song song không đè file nhau.',
+            thinking: [
+              { kind: 'code', label: 'Bộ lọc R7 trong VectorGotchaStore.query()', text: 'Truy vấn ChromaDB với domain="hsk" và min_similarity=0.25. Kết quả: giữ GOTCHA-XSS-CV (sim 0.5328, global) & GOTCHA-19 (sim 0.4887, global). CHẶN SẠCH GOTCHA-04 (PDF ATS, sim 0.1948, scope="ats,pdf"). Precision tăng từ 66.7% → 100%.' },
+              { kind: 'code', label: 'Kiểm tra đụng độ đường dẫn cha–con (_paths_overlap)', text: 'Wave 2a giữ src/server/ với excluded_paths=["src/server/curriculum_data.py"] (do Wave 1 sở hữu). Nếu quên excluded_paths mà cùng wave, Layer A từ chối ngay HTTP 400.' },
+              { kind: 'why', label: 'Quy tắc kỷ luật chi phí (use_swarm)', text: 'Chỉ bật Swarm song song khi max_parallel >= 2. Nhờ có Step 0 Verification Harness, mọi worker đều biết đích pass trước khi viết code.' }
+            ],
+            payload: {
+              endpoint: 'POST /memory/gotchas/query + POST /dag/plan',
+              rag_recalled: ['GOTCHA-XSS-CV (0.5328)', 'GOTCHA-19 (0.4887)'],
+              rag_blocked_by_r7: ['GOTCHA-04 (scope=ats,pdf, sim=0.1948)'],
+              parallel_groups: [['W1_CONTRACT'], ['W2A_BACKEND', 'W2B_FRONTEND'], ['W3_SECOPS_RO']],
+              use_swarm: true
+            },
+            critiques: [
+              'BilingualHashEmbedder (256 chiều) rất nhanh nhưng yếu khi từ khóa đồng nghĩa khác mặt chữ; nên cân nhắc nâng lên dense embedding cục bộ nhẹ (vd bge-m3/MiniLM ONNX).',
+              'Cần cơ chế tự động chạy GET /memory/gotchas/audit định kỳ sau mỗi 10 runs để dọn các Gotcha thiếu scope/reason.'
+            ]
+          },
+          {
+            node: 'p2',
+            badge: 'PHA 2 • HỘI ĐỒNG KIẾN TRÚC 4 TẦNG',
+            title: 'TeamDecisionEngine + Move 37 Challenger + Assumption Ledger',
+            compute: 'Stage 1: 0-tok | Stage 2: 3 họ Model | Stage 3–4: Deterministic MCDA + XAI',
+            goal: 'Giải quyết đánh đổi kiến trúc HSK Audio TTS mà không rơi vào "echo chamber" hay giải pháp nhị phân tầm thường.',
+            thinking: [
+              { kind: 'code', label: 'Stage 1 — Policy-as-Code + Direct-Move Trap', text: 'Kiểm tra 0-token: không vi phạm PII, budget < $2, Blast Radius = 5 (<= 15) → gán Tier 2. Kiểm tra Move 37 Calibration: tier_2 + architecture_tradeoff → move37_applicable = TRUE!' },
+              { kind: 'llm', label: 'Stage 2 — All-Agents Drafting song song + Move 37', text: '3 model khác họ viết độc lập: TechLead (Sync Cloud TTS: 4.90), SecOps (Hybrid CDN Cache: 8.55), và Move 37 Challenger (Browser WebSpeech + static bundled tones: phá vỡ giả định "server phải sinh audio" → 9.35!).' },
+              { kind: 'code', label: 'Stage 3 & 4 — MCDA + Round-2 Guard + Assumption Ledger', text: 'Margin = 9.35 - 8.55 = 0.80 (đạt ngưỡng). Chốt webspeech_edge_move37, lưu trọn 3/3 proposals_snapshot + assumptions_ledger ("HSK vocab hữu hạn ~5000 từ", "bỏ qua neural phoneme grading ở MVP") vào Postgres.' }
+            ],
+            payload: {
+              debate_verdict: 'webspeech_edge_move37',
+              autonomy_tier: 'tier_2',
+              mcda_scores: { webspeech_edge_move37: 9.35, hybrid_cdn_async: 8.55, sync_cloud_tts: 4.90 },
+              move37_applicable: true,
+              move37_present: true,
+              assumptions_ledger: {
+                assumptions: ['HSK 1-6 vocab list is static (~5000 words)'],
+                considered_not_done: ['Real-time neural phoneme grading deferred to Phase 2'],
+                cheap_test: '2h WebSpeech zh-CN test on Chrome/Safari'
+              }
+            },
+            critiques: [
+              'Điểm SLA/Cost/Risk hiện do chính Agent tự chấm trong JSON AAD — dễ bị "lạm phát điểm" nếu model tự tin quá mức.',
+              'Gợi ý cải tiến ADLC 2.2: Cho Arbitrator (họ model thứ 3) chấm chéo lại bảng điểm MCDA hoặc ưu tiên Evidence-Backed Benchmark khi có thể đo thực nghiệm.'
+            ]
+          },
+          {
+            node: 'p3',
+            badge: 'PHA 3 • THỰC THI SONG SONG & GIÁM SÁT',
+            title: '9Router MaaS (R3 Cache Guard + PII) + Wave 2 + Gated Supervisor',
+            compute: 'LLM: code_small (rẻ >65%) + Gated Supervisor (0-tok khi read-only)',
+            goal: 'Sinh mã nguồn Backend & Frontend song song với chi phí thấp nhất, bảo vệ PII ngay từ input và chống cắt góc ngầm.',
+            thinking: [
+              { kind: 'code', label: 'Bảo mật Input PII & R3 Cache Prefix Guard', text: 'Trước khi gọi 9Router, PIIRedactor quét sạch SĐT/CCCD/API key trong user_prompt (ghi llm_input_redaction). NineRouterMaaSGateway kiểm tra SHA-256 của system_prompt: nếu bị mutate giữa phiên → cảnh báo cache_prefix_changed=true.' },
+              { kind: 'llm', label: 'Wave 2 Song song (Disjoint Ownership)', text: '@backend-dev viết FastAPI + SQLite WAL + SM-2 + scrypt; @frontend-dev viết SPA 6 màn hình với 0 innerHTML (kế thừa GOTCHA-XSS-CV). Định tuyến sang code_small tiết kiệm >= 65% chi phí.' },
+              { kind: 'code', label: 'Lightweight Supervisor Gate (từ ModSmith)', text: 'Ở lượt chỉ đọc (has_changes=false, tool_calls < 6) → SKIP (0 token). Sau Wave 2 có diff lớn → chạy model rẻ code_small kiểm tra {goal_met, corners_cut, needs_human_approval} trước khi đẩy sang Wave 3.' }
+            ],
+            payload: {
+              maas_savings_pct: '>= 65% vs 100% reasoning model',
+              input_pii_redacted: true,
+              cache_prefix_changed: false,
+              supervisor_review: {
+                skipped: false,
+                model_id: 'code_small',
+                goal_met: true,
+                corners_cut: [],
+                needs_human_approval: false
+              }
+            },
+            critiques: [
+              'AST Code Graph mới hỗ trợ Python (src/server/), chưa phân tích dependency cho JavaScript/TypeScript ở src/web/.',
+              'Gợi ý cải tiến: Thêm Tree-sitter AST indexer để tính Blast Radius xuyên suốt Backend + Frontend + SQL schema.'
+            ]
+          },
+          {
+            node: 'p4',
+            badge: 'PHA 4 • CÔ LẬP THỰC THI & RED-TEAM',
+            title: 'Hardened Zero-Egress Sandbox (:rw TDD & :ro Red-Team)',
+            compute: '100% Deterministic Docker runc (0 token)',
+            goal: 'Kiểm chứng độc lập trong container không mạng, không root, read-only rootfs; đảm bảo code sạch thật chứ không phải "AI nói là chạy được".',
+            thinking: [
+              { kind: 'code', label: 'Hardening & Vá Path Traversal', text: 'prepare_workspace_files() dùng target.is_relative_to(root) chặn hoàn toàn tấn công ../<run_id>_evil/. Container chạy uid=1000, cap_drop=ALL, network=internal (0 egress), timeout cứng + force-remove (0 orphan).' },
+              { kind: 'code', label: 'TDD Self-Correction (:rw) & 4-Pass Elegance', text: 'Chạy pytest + ruff check + benchmark truy vấn SRS < 50ms + kiểm tra mask SĐT 0912***678. Nếu fail tối đa 3 lần → Circuit Breaker ngắt ngay.' },
+              { kind: 'code', label: 'SecOps Adversarial Red-Team (:ro)', text: 'Mount workspace chế độ STRICT READ-ONLY (:ro). Bơm payload XSS <script>alert(1)<\/script> và <img onerror=alert(1)>, thử IDOR/SQLi/413/415. Kết quả HSK: 0 XSS ngay lượt đầu nhờ GOTCHA-XSS-CV!' }
+            ],
+            payload: {
+              sandbox_security: {
+                network: 'adlc-sandbox-isolated (internal: true)',
+                user: '1000:1000',
+                cap_drop: ['ALL'],
+                secops_mount: 'ro',
+                orphan_containers: 0
+              },
+              verification: { pytest: '24/24 PASS', ruff: '0 errors', xss_first_pass_safe: true }
+            },
+            critiques: [
+              'Trên sandbox dùng runc hardened; khi lên Production đa khách hàng vẫn nên nâng runtime lên gVisor (runsc) hoặc Firecracker MicroVM để cô lập kernel.',
+              'Console Smoke UI đã bỏ hoàn toàn innerHTML (chặn Stored XSS), nên bổ sung thêm CSP header chuẩn trên FastAPI response.'
+            ]
+          },
+          {
+            node: 'p5',
+            badge: 'PHA 5 • TỰ TIẾN HÓA PDCA & CEILINGS',
+            title: 'PDCA Memory Commit + Ceiling Registry + Earned Autonomy',
+            compute: 'PostgreSQL + ChromaDB + Prometheus /metrics',
+            goal: 'Khép vòng học tập liên dự án: biến phát hiện mới thành Scoped Gotcha, đo KPI Run 2 vs Run 1, và ghi lại mọi trần thất bại.',
+            thinking: [
+              { kind: 'code', label: 'PDCA Cross-Project Commit (có gắn Scope R7)', text: 'Lưu bài học miền mới (vd: GOTCHA-HSK-PINYIN chuẩn Unicode NFC cho dấu thanh) với scope_domains="hsk,pinyin", reason & exception rõ ràng để không làm nhiễu dự án khác.' },
+              { kind: 'code', label: 'Ghi KPI & OTel + Prometheus', text: 'Ghi pdca_metrics (error_rate=0%, automation_rate=100%), cập nhật autonomy_grants và xuất các counter adlc_ceilings_open_total / adlc_ceilings_solved_total.' },
+              { kind: 'why', label: 'Vòng lặp khép kín sang Run 2', text: 'Run sau tự động nạp đúng Gotcha cần thiết, giảm số lần retry >= 50% và duy trì tốc độ mà không tăng tỷ lệ revert.' }
+            ],
+            payload: {
+              pdca_committed: 'GOTCHA-HSK-PINYIN (scope=hsk,pinyin)',
+              metrics_exported: ['adlc_runs_total', 'adlc_debates_total', 'adlc_ceilings_open_total', 'adlc_ceilings_solved_total'],
+              smoke_console_xss_safe: true
+            },
+            critiques: [
+              'Chưa có lệnh /adlc-explain <run_id> giúp TechLead người hiểu nhanh 365 KB code Swarm vừa viết (có thể mượn luồng explain-this + quiz 3 câu).',
+              'Nên bổ sung chỉ số "Human Revert Rate" theo triết lý 4-Layer Anti-Slop của be-superintelligent.'
+            ]
+          }
+        ]
+      },
+
+      hotfix: {
+        id: 'hotfix',
+        label: '2. ATS Hotfix (Cắt mạch & Direct-Move Trap)',
+        subtitle: 'Kịch bản sửa bug nhỏ (parse_phone): Tự cắt mạch bỏ qua Pha 0 & Pha 2, tắt Move 37 ở Tier 1, không bật Swarm — chạy thẳng TDD → Verify :ro.',
+        activeNodes: ['p1', 'p3', 'p4', 'p5'],
+        activeEdges: ['cpo-p0', 'p1-p3', 'p3-p4', 'p4-p5', 'a-pg', 'a-docker'],
+        steps: [
+          {
+            node: 'p1',
+            badge: 'PHA 1 • CẮT MẠCH THÔNG MINH',
+            title: 'Dynamic DAG Shortcut (hotfix_shortcut)',
+            compute: '0-token Deterministic Router',
+            goal: 'Phát hiện từ khóa hotfix/bug nhỏ không liên quan kiến trúc hệ thống → cắt bỏ Market Research và ArchCouncil để tiết kiệm thời gian & token.',
+            thinking: [
+              { kind: 'code', label: 'DynamicDAGPlanner.synthesize()', text: 'Goal = "Hotfix lỗi chia cho 0 trong hàm parse_phone". Khớp HOTFIX_KEYWORDS → route_mode = "hotfix_shortcut", use_swarm = False, skipped_stages = ["market_research", "arch_council_debate"].' },
+              { kind: 'code', label: 'Kiểm tra Direct-Move Trap (từ move-37)', text: 'Blast Radius từ PostgreSQL AST Graph <= 3 nodes, category="hotfix_isolated" → Tier 1 Full Autonomy → move37_applicable = FALSE (cấm bày vẽ phức tạp hóa bug nhỏ!).' },
+              { kind: 'why', label: 'Tại sao cơ chế này cực quan trọng?', text: 'Tránh bệnh "over-engineering / workflow friction": bug nhỏ đi đường cao tốc 3 bước (T1_REPRO_TEST → T2_PATCH → T3_VERIFY_RO) thay vì họp hội đồng.' }
+            ],
+            payload: {
+              route_mode: 'hotfix_shortcut',
+              use_swarm: false,
+              skipped_stages: ['market_research', 'arch_council_debate'],
+              move37_applicable: false,
+              verification_harness_step0: ['Reproduce failing case in hardened sandbox before touching src/']
+            },
+            critiques: [
+              'Hiện HOTFIX_KEYWORDS đang phát hiện bằng khớp chuỗi đơn giản (vd "sửa lỗi", "hotfix").',
+              'Gợi ý cải tiến: Kết hợp AST Blast Radius thực tế từ Postgres trước khi chốt shortcut — nếu "hotfix" nhưng sửa hàm lõi ảnh hưởng 18 file thì phải tự động nâng cấp lên full_dag + Tier 3!'
+            ]
+          },
+          {
+            node: 'p3',
+            badge: 'PHA 3 • VÁ NHANH BẰNG SMALL MODEL',
+            title: 'DevPod Single-Track Patch (code_small)',
+            compute: '9Router: code_small (~$0.0009)',
+            goal: 'Viết test tái hiện lỗi trước, vá đúng điểm lỗi bằng model nhỏ/nhanh, bỏ qua Supervisor nếu chỉ sửa 1–2 file không chạm ngưỡng.',
+            thinking: [
+              { kind: 'llm', label: 'T1_REPRO_TEST → T2_PATCH', text: 'Đọc traceback thất bại trên "+84 (0) 912.345.678", chuyển sang thư viện chuẩn phonenumbers E.164 thay vì vá chắp regex.' },
+              { kind: 'code', label: 'Kỷ luật Cache & PII', text: 'System prompt giữ nguyên (cache_prefix_changed=false), mọi SĐT mẫu trong stdout/prompt đều được redaction kiểm soát.' }
+            ],
+            payload: {
+              model_tier: 'code_small',
+              cost_usd: 0.000887,
+              ast_blast_radius: { target_symbol: 'parse_phone', affected_files: ['parser/phone.py', 'parser/resume.py', 'api/kanban.py'] }
+            },
+            critiques: [
+              'Khi vá bug, nên có tùy chọn bật lệnh /adlc-harden (từ be-delusional) sau đó để sinh thêm property-based tests quét toàn bộ biến thể SĐT Việt Nam.'
+            ]
+          },
+          {
+            node: 'p4',
+            badge: 'PHA 4 • XÁC MINH ĐỘC LẬP',
+            title: 'Read-Only Verifier (:ro Sandbox)',
+            compute: '0-token Docker Sandbox',
+            goal: 'Xác nhận regression test PASS, ruff = 0 lỗi, và không có thay đổi ngoài phạm vi file sở hữu.',
+            thinking: [
+              { kind: 'code', label: 'Strict Read-Only Mount', text: 'SecOps Verifier chạy trong sandbox :ro, kiểm chứng pytest + ruff trên đúng workspace mà không thể tự sửa code để gian lận test.' }
+            ],
+            payload: { workspace_mode: 'ro', exit_code: 0, ruff_errors: 0, cleaned_up: true },
+            critiques: [
+              'Rất gọn và an toàn; có thể bổ sung diff-scope check (đảm bảo patch hotfix không chạm các file nằm ngoài Blast Radius dự kiến).'
+            ]
+          },
+          {
+            node: 'p5',
+            badge: 'PHA 5 • GHI VẾT NHẸ',
+            title: 'Audit Log & PDCA Metric',
+            compute: 'PostgreSQL 0-token',
+            goal: 'Ghi nhận hoàn tất Tier 1, cập nhật bộ đếm tự chủ và sẵn sàng rollback nếu phát sinh vấn đề.',
+            thinking: [
+              { kind: 'code', label: 'Ghi vết nhẹ', text: 'Lưu audit_runs + agent_traces, giữ rollback_handle="git:HEAD". Tổng thời gian chỉ vài giây thay vì vài phút.' }
+            ],
+            payload: { status: 'DONE', autonomy_tier: 'tier_1', total_tokens: 1850, cost_usd: 0.0009 },
+            critiques: [
+              'Có thể tự động gom nhóm nhiều hotfix lặp lại cùng một module để đề xuất 1 sprint refactor bằng /adlc-harden.'
+            ]
+          }
+        ]
+      },
+
+      stress: {
+        id: 'stress',
+        label: '3. Phòng thủ: Sát nút → HITL & Ceiling Recovery',
+        subtitle: 'Kịch bản gặp rủi ro thật: Tranh biện sát nút (margin 0.03) → PENDING_ROUND_2 → HITL; Sandbox fail 3/3 → tự ghi IMPOSSIBLE.md → nâng model → phục hồi Tier 2.',
+        activeNodes: ['p2', 'p4', 'p5'],
+        activeEdges: ['p2-p3', 'p4-p5', 'p5-p1', 'a-pg', 'a-docker'],
+        steps: [
+          {
+            node: 'p2',
+            badge: 'PHÒNG THỦ 1 • ROUND-2 GUARD & HITL',
+            title: 'Chặn Chốt Non Khi Điểm Sát Nút (margin = 0.03)',
+            compute: 'Deterministic Policy + MCDA Gate',
+            goal: 'Khi 2 phương án gần ngang điểm (SQLite WAL 8.10 vs Postgres 8.07, margin = 0.03 < 0.80), tuyệt đối không đoán mò.',
+            thinking: [
+              { kind: 'code', label: 'Vòng 1 (rounds_used = 1) — Bản vá ADLC 2.1', text: 'Ở ADLC 2.0, lỗi logic đã chốt vội sqlite_wal ngay vòng 1! ADLC 2.1 kiểm tra: low_margin (0.03 < 0.80) AND rounds_used < max_debate_rounds (1 < 2) → trả selected_option = "PENDING_ROUND_2", needs_followup_round = TRUE.' },
+              { kind: 'code', label: 'Vòng 2 (rounds_used = 2) — Chống bế tắc', text: 'Nếu sau phản biện mục tiêu vòng 2 mà margin vẫn < 0.80 → escalated_to_human = TRUE, autonomy_tier = "tier_3", dừng và xuất XAI Escalation Brief cho con người quyết định.' },
+              { kind: 'code', label: 'Kiểm tra hết hạn Grant (Bản vá ADLC 2.1)', text: 'get_autonomy_grant() nay kiểm tra trực tiếp expires_at < now ngay lúc đọc — quyền quá hạn 30 ngày lập tức bị hạ về Tier 3.' }
+            ],
+            payload: {
+              round_1_result: { selected_option: 'PENDING_ROUND_2', margin: 0.03, needs_followup_round: true, escalated_to_human: false },
+              round_2_if_still_tied: { selected_option: 'ESCALATED_HUMAN_GATE', autonomy_tier: 'tier_3', escalated_to_human: true }
+            },
+            critiques: [
+              'Cần xây bộ điều phối tự động đọc needs_followup_round=true để tự sinh prompt phản biện nhắm đúng tiêu chí lệch điểm nhất cho vòng 2.'
+            ]
+          },
+          {
+            node: 'p4',
+            badge: 'PHÒNG THỦ 2 • CIRCUIT BREAKER',
+            title: '3/3 Retry Thất Bại → Tự Ghi ceiling_registry',
+            compute: 'Hardened Sandbox + PostgreSQL',
+            goal: 'Ngăn agent đốt token vô hạn khi đụng bài toán vượt trần; ép dừng đúng lần thử thứ 3 và ghi lại chứng cứ thực nghiệm.',
+            thinking: [
+              { kind: 'code', label: 'HardenedSandboxRunner.run_with_circuit_breaker()', text: 'Chạy 3 vòng thử trong container cô lập (0 orphan). Cả 3 lần đều fail (exit_code != 0) → final_status = "ESCALATED".' },
+              { kind: 'code', label: 'Tự động lưu IMPOSSIBLE.md dạng DB (ADLC 2.1)', text: 'Tự phân loại sơ bộ: nếu timed_out → diagnosis = "missing-check"; nếu assertion fail bền bỉ → diagnosis = "model-ceiling". Lưu bản ghi OPEN vào bảng ceiling_registry kèm lệnh test và stdout đã redact PII.' }
+            ],
+            payload: {
+              final_status: 'ESCALATED',
+              attempts_used: 3,
+              ceiling_auto_logged: true,
+              ceiling_record: { status: 'OPEN', diagnosis: 'model-ceiling', failing_check: 'pytest -q test_impossible.py' }
+            },
+            critiques: [
+              'Phân loại hiện tại mới dựa trên timed_out vs exit_code; có thể nâng cấp phân biệt thêm "underspecified" (lỗi spec mơ hồ) dựa trên kết quả Supervisor hoặc review con người.'
+            ]
+          },
+          {
+            node: 'p5',
+            badge: 'PHÒNG THỦ 3 • RE-RUN & KHÔI PHỤC TỰ CHỦ',
+            title: 'Đổi Model 9Router → Giải Ceiling → /autonomy/promote',
+            compute: 'Earned & Expiring Autonomy Lifecycle',
+            goal: 'Khắc phục bẫy "hạ cấp 1 chiều" của ADLC 2.0: khi nâng model mới, hệ thống hạ về Tier 3 an toàn, rồi tự chạy lại các ca OPEN trong ceiling_registry để chứng minh năng lực và khôi phục Tier 2.',
+            thinking: [
+              { kind: 'code', label: 'Bước 1 — Auto-Demotion khi đổi model', text: 'model-v1 → model-v2 trên domain X: upsert_autonomy_outcome() tự động hạ tier_2 → tier_3 (demoted_reason="model_changed").' },
+              { kind: 'code', label: 'Bước 2 — Re-run & Đánh dấu SOLVED', text: 'Chạy lại bài test trong ceiling_registry với model-v2 → PASS → gọi POST /ceilings/{id}/solve ghi nhận solved_by_model="model-v2".' },
+              { kind: 'code', label: 'Bước 3 — Khôi phục có bằng chứng', text: 'Gọi POST /autonomy/promote kèm evidence="ceiling:{id}:SOLVED" → cấp lại tier_2 với TTL mới 30 ngày & phát sự kiện autonomy.promoted lên Redis Shared Board.' }
+            ],
+            payload: {
+              step1_demote: { current_tier: 'tier_3', reason: 'model_changed: model-v1 -> model-v2' },
+              step2_ceiling_solve: { status: 'SOLVED', solved_by_model: 'model-v2' },
+              step3_promote: { current_tier: 'tier_2', evidence: 'ceiling:1:SOLVED', ttl_days: 30 }
+            },
+            critiques: [
+              'Hiện /autonomy/promote chưa ép kiểm tra bằng code rằng mọi ceiling OPEN của domain đó đều đã chuyển SOLVED — đây là điểm bảo vệ cực tốt nên thêm ở ADLC 2.2!'
+            ]
+          }
+        ]
+      }
+    };
+
+    let currentScenarioId = 'hsk';
+    let currentStepIdx = 0;
+    let currentTab = 'thinking';
+    let playTimer = null;
+
+    function stopPlay() {
+      if (playTimer) {
+        clearInterval(playTimer);
+        playTimer = null;
+      }
+      document.getElementById('btnPlay').textContent = '▶ Tự chạy';
+    }
+
+    function renderScenarioTabs() {
+      const wrap = document.getElementById('scenarioTabs');
+      wrap.replaceChildren();
+      Object.values(SCENARIOS).forEach((sc) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold border cursor-pointer transition ' +
+          (sc.id === currentScenarioId
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)]'
+            : 'bg-[var(--content)] text-[var(--foreground)] border-[var(--border)] hover:opacity-85');
+        btn.textContent = sc.label;
+        btn.onclick = () => {
+          stopPlay();
+          currentScenarioId = sc.id;
+          currentStepIdx = 0;
+          renderAll();
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    function renderStepStrip() {
+      const sc = SCENARIOS[currentScenarioId];
+      const strip = document.getElementById('stepStrip');
+      strip.replaceChildren();
+      sc.steps.forEach((st, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isCurrent = idx === currentStepIdx;
+        const isPast = idx < currentStepIdx;
+        btn.className = 'text-left p-2 rounded-lg border text-xs cursor-pointer transition ' +
+          (isCurrent
+            ? 'bg-[var(--primary)] text-[var(--primary-foreground)] border-[var(--primary)] font-bold'
+            : isPast
+              ? 'bg-[var(--content)] text-[var(--foreground)] border-[var(--success)]'
+              : 'bg-[var(--content)] text-[var(--muted-foreground)] border-[var(--border)] hover:text-[var(--foreground)]');
+        const top = document.createElement('div');
+        top.className = 'font-mono opacity-80';
+        top.textContent = 'Bước ' + (idx + 1) + ' • ' + st.node.toUpperCase();
+        const bot = document.createElement('div');
+        bot.className = 'truncate mt-0.5';
+        bot.textContent = st.title;
+        btn.appendChild(top);
+        btn.appendChild(bot);
+        btn.onclick = () => {
+          stopPlay();
+          currentStepIdx = idx;
+          renderAll();
+        };
+        strip.appendChild(btn);
+      });
+    }
+
+    function updateSvgHighlight() {
+      const sc = SCENARIOS[currentScenarioId];
+      const activeStep = sc.steps[currentStepIdx];
+      document.getElementById('scenarioSubtitle').textContent = sc.subtitle;
+      document.getElementById('stepCounter').textContent = 'Bước ' + (currentStepIdx + 1) + ' / ' + sc.steps.length;
+
+      document.querySelectorAll('#workflowSvg .node-box').forEach((g) => {
+        const nid = g.getAttribute('data-node');
+        const rect = g.querySelector('rect.main-rect');
+        const inScenario = sc.activeNodes.includes(nid);
+        const isCurrent = nid === activeStep.node;
+        g.classList.toggle('node-dim', !inScenario);
+        g.classList.toggle('node-active', isCurrent);
+        if (rect) {
+          rect.setAttribute('stroke', isCurrent ? 'var(--primary)' : 'var(--border)');
+          rect.classList.toggle('pulse-ring', isCurrent);
+        }
+      });
+
+      document.querySelectorAll('#svgEdges path').forEach((p) => {
+        const eid = p.getAttribute('data-edge');
+        const active = sc.activeEdges.includes(eid);
+        p.setAttribute('stroke', active ? 'var(--primary)' : 'var(--border)');
+        p.setAttribute('stroke-opacity', active ? '0.85' : '0.25');
+        p.classList.toggle('flow-dash', active && !eid.startsWith('a-') && eid !== 'swarm-p3');
+        if (p.hasAttribute('marker-end')) {
+          p.setAttribute('marker-end', active ? 'url(#arrowActive)' : 'url(#arrow)');
+        }
+      });
+    }
+
+    function renderDetail() {
+      const sc = SCENARIOS[currentScenarioId];
+      const st = sc.steps[currentStepIdx];
+
+      document.getElementById('detailBadge').textContent = st.badge;
+      document.getElementById('detailCompute').textContent = st.compute;
+      document.getElementById('detailTitle').textContent = st.title;
+      document.getElementById('detailGoal').textContent = st.goal;
+
+      // Tab 1: Thinking
+      const tWrap = document.getElementById('tabThinking');
+      tWrap.replaceChildren();
+      st.thinking.forEach((item) => {
+        const card = document.createElement('div');
+        card.className = 'p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1';
+        const head = document.createElement('div');
+        head.className = 'font-bold flex items-center gap-2';
+        const dot = document.createElement('span');
+        dot.className = 'inline-block w-2 h-2 rounded-full shrink-0';
+        dot.style.background = item.kind === 'code' ? 'var(--success)' : item.kind === 'llm' ? 'var(--warning)' : 'var(--primary)';
+        const lbl = document.createElement('span');
+        lbl.textContent = item.label;
+        head.appendChild(dot);
+        head.appendChild(lbl);
+
+        const body = document.createElement('p');
+        body.className = 'text-[var(--muted-foreground)] leading-relaxed';
+        body.textContent = item.text;
+        card.appendChild(head);
+        card.appendChild(body);
+        tWrap.appendChild(card);
+      });
+
+      // Tab 3: Payload
+      const pWrap = document.getElementById('tabPayload');
+      pWrap.replaceChildren();
+      const note = document.createElement('div');
+      note.className = 'text-[var(--muted-foreground)]';
+      note.textContent = 'Cấu trúc JSON / Audit thực tế ghi nhận tại bước này:';
+      const pre = document.createElement('pre');
+      pre.className = 'p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] overflow-x-auto font-mono text-xs leading-relaxed text-[var(--code-foreground)]';
+      pre.textContent = JSON.stringify(st.payload, null, 2);
+      pWrap.appendChild(note);
+      pWrap.appendChild(pre);
+
+      // Tab 4: Critiques
+      const cWrap = document.getElementById('tabCritique');
+      cWrap.replaceChildren();
+      st.critiques.forEach((txt, i) => {
+        const box = document.createElement('div');
+        box.className = 'p-3 rounded-lg bg-[var(--content)] border border-[var(--border)] space-y-1';
+        const h = document.createElement('div');
+        h.className = 'font-bold text-[var(--warning)]';
+        h.textContent = 'Điểm cần soi / góp ý #' + (i + 1);
+        const p = document.createElement('p');
+        p.className = 'text-[var(--muted-foreground)] leading-relaxed';
+        p.textContent = txt;
+        box.appendChild(h);
+        box.appendChild(p);
+        cWrap.appendChild(box);
+      });
+
+      document.querySelectorAll('#detailTabs .tab-btn').forEach((btn) => {
+        const tab = btn.getAttribute('data-tab');
+        btn.classList.toggle('tab-active', tab === currentTab);
+      });
+      document.getElementById('tabThinking').classList.toggle('hidden', currentTab !== 'thinking');
+      document.getElementById('tabPlayground').classList.toggle('hidden', currentTab !== 'playground');
+      document.getElementById('tabPayload').classList.toggle('hidden', currentTab !== 'payload');
+      document.getElementById('tabCritique').classList.toggle('hidden', currentTab !== 'critique');
+    }
+
+    function setPlayground(vals) {
+      document.getElementById('inSla').value = vals.sla;
+      document.getElementById('inCost').value = vals.cost;
+      document.getElementById('inRisk').value = vals.risk;
+      document.getElementById('inRev').value = vals.rev;
+      document.getElementById('inOpp').value = vals.opp;
+      document.getElementById('inBlast').value = vals.blast;
+      document.getElementById('inRound').value = String(vals.round);
+      document.getElementById('inPii').checked = vals.pii;
+      document.getElementById('inHotfix').checked = vals.hotfix;
+      updateMcdaPlayground();
+    }
+
+    function updateMcdaPlayground() {
+      const sla = parseFloat(document.getElementById('inSla').value);
+      const cost = parseFloat(document.getElementById('inCost').value);
+      const risk = parseFloat(document.getElementById('inRisk').value);
+      const rev = parseFloat(document.getElementById('inRev').value);
+      const opp = parseFloat(document.getElementById('inOpp').value);
+      const blast = parseInt(document.getElementById('inBlast').value, 10);
+      const round = parseInt(document.getElementById('inRound').value, 10);
+      const pii = document.getElementById('inPii').checked;
+      const isHotfix = document.getElementById('inHotfix').checked;
+
+      document.getElementById('valSla').textContent = sla.toFixed(1);
+      document.getElementById('valCost').textContent = cost.toFixed(1);
+      document.getElementById('valRisk').textContent = risk.toFixed(1);
+      document.getElementById('valRev').textContent = rev.toFixed(1);
+      document.getElementById('valOpp').textContent = opp.toFixed(2);
+      document.getElementById('valBlast').textContent = String(blast);
+
+      const scoreA = +(0.30 * sla + 0.15 * (10 - cost) + 0.40 * (10 - risk) + 0.15 * rev).toFixed(4);
+      const margin = +Math.abs(scoreA - opp).toFixed(4);
+
+      const vetoes = [];
+      if (pii) vetoes.push('pii_policy_violation (NĐ 13/2023)');
+      if (risk >= 8.0) vetoes.push('security_risk=' + risk + ' >= 8.0');
+      if (blast > 15) vetoes.push('blast_radius=' + blast + ' > 15');
+
+      let tier = 'tier_2';
+      if (vetoes.length > 0) {
+        tier = 'tier_3';
+      } else if (isHotfix && blast <= 3 && risk <= 3.0) {
+        tier = 'tier_1';
+      }
+
+      const move37Applicable = tier === 'tier_2' && !isHotfix;
+      let outcome = '';
+      let statusColor = 'var(--success)';
+
+      if (vetoes.length > 0) {
+        outcome = 'ESCALATED_HUMAN_GATE (Hard Veto: ' + vetoes.join('; ') + ')';
+        statusColor = 'var(--error)';
+      } else if (margin < 0.80 && round < 2) {
+        outcome = 'PENDING_ROUND_2 (Margin ' + margin.toFixed(2) + ' < 0.80 tại vòng 1 → Yêu cầu phản biện vòng 2!)';
+        statusColor = 'var(--warning)';
+      } else if (margin < 0.80 && round >= 2) {
+        tier = 'tier_3';
+        outcome = 'ESCALATED_HUMAN_GATE (Vẫn sát nút margin ' + margin.toFixed(2) + ' sau vòng 2 → HITL)';
+        statusColor = 'var(--error)';
+      } else {
+        const winLabel = scoreA >= opp ? 'Phương án A THẮNG' : 'Đối thủ B THẮNG';
+        outcome = winLabel + ' (Margin ' + margin.toFixed(2) + ' ≥ 0.80 → Tự động chốt ở ' + tier.toUpperCase() + ')';
+      }
+
+      const box = document.getElementById('mcdaResultBox');
+      box.replaceChildren();
+      const lines = [
+        ['Điểm MCDA (A) :', scoreA.toFixed(4) + '  vs  Đối thủ (B): ' + opp.toFixed(2) + '  |  Margin = ' + margin.toFixed(2)],
+        ['Phân tầng     :', tier.toUpperCase() + '   |   Move 37 Challenger: ' + (move37Applicable ? 'BẬT (Tier 2 Trade-off)' : 'TẮT (Direct-Move Trap / Veto)')],
+        ['Phán quyết    :', outcome]
+      ];
+      lines.forEach(([k, v], idx) => {
+        const row = document.createElement('div');
+        const keySpan = document.createElement('span');
+        keySpan.className = 'text-[var(--muted-foreground)]';
+        keySpan.textContent = k + ' ';
+        const valSpan = document.createElement('span');
+        valSpan.className = 'font-bold';
+        if (idx === 2) valSpan.style.color = statusColor;
+        valSpan.textContent = v;
+        row.appendChild(keySpan);
+        row.appendChild(valSpan);
+        box.appendChild(row);
+      });
+    }
+
+    function renderAll() {
+      renderScenarioTabs();
+      renderStepStrip();
+      updateSvgHighlight();
+      renderDetail();
+    }
+
+    document.getElementById('btnPrev').onclick = () => {
+      stopPlay();
+      const len = SCENARIOS[currentScenarioId].steps.length;
+      currentStepIdx = (currentStepIdx - 1 + len) % len;
+      renderAll();
+    };
+    document.getElementById('btnNext').onclick = () => {
+      stopPlay();
+      const len = SCENARIOS[currentScenarioId].steps.length;
+      currentStepIdx = (currentStepIdx + 1) % len;
+      renderAll();
+    };
+    document.getElementById('btnReset').onclick = () => {
+      stopPlay();
+      currentStepIdx = 0;
+      renderAll();
+    };
+    document.getElementById('btnPlay').onclick = () => {
+      if (playTimer) {
+        stopPlay();
+        return;
+      }
+      document.getElementById('btnPlay').textContent = '⏸ Tạm dừng';
+      playTimer = setInterval(() => {
+        const len = SCENARIOS[currentScenarioId].steps.length;
+        currentStepIdx = (currentStepIdx + 1) % len;
+        renderAll();
+      }, 2600);
+    };
+
+    document.querySelectorAll('#detailTabs .tab-btn').forEach((btn) => {
+      btn.onclick = () => {
+        currentTab = btn.getAttribute('data-tab');
+        renderDetail();
+      };
+    });
+
+    document.querySelectorAll('#workflowSvg .node-box').forEach((g) => {
+      g.onclick = () => {
+        stopPlay();
+        const nid = g.getAttribute('data-node');
+        const sc = SCENARIOS[currentScenarioId];
+        const idx = sc.steps.findIndex((s) => s.node === nid);
+        if (idx !== -1) {
+          currentStepIdx = idx;
+          renderAll();
+        }
+      };
+    });
+
+    ['inSla', 'inCost', 'inRisk', 'inRev', 'inOpp', 'inBlast', 'inRound', 'inPii', 'inHotfix'].forEach((id) => {
+      document.getElementById(id).addEventListener('input', updateMcdaPlayground);
+      document.getElementById(id).addEventListener('change', updateMcdaPlayground);
+    });
+
+    document.getElementById('presetM37').onclick = () => setPlayground({ sla: 9.4, cost: 0.5, risk: 0.8, rev: 9.5, opp: 8.55, blast: 5, round: 1, pii: false, hotfix: false });
+    document.getElementById('presetTie').onclick = () => setPlayground({ sla: 8.0, cost: 4.0, risk: 2.0, rev: 8.0, opp: 8.07, blast: 5, round: 1, pii: false, hotfix: false });
+    document.getElementById('presetVeto').onclick = () => setPlayground({ sla: 10.0, cost: 1.0, risk: 9.0, rev: 9.0, opp: 7.5, blast: 5, round: 1, pii: true, hotfix: false });
+
+    renderAll();
+    updateMcdaPlayground();
+  </script>
+  <script>
+    (function () {
+      const btn = document.getElementById('adlcThemeToggle');
+      if (!btn) return;
+      btn.addEventListener('click', function () {
+        const root = document.documentElement;
+        const dark = root.getAttribute('data-theme') === 'dark' ||
+          (!root.getAttribute('data-theme') && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        root.setAttribute('data-theme', dark ? 'light' : 'dark');
+      });
+    })();
+  </script>
+</body>
+</html>
